@@ -33,7 +33,6 @@
 1. 학교 Wi-Fi 접속 문제 조사, 오픈 프로필 추가(우선순위 51).
 2. **고급 트래킹** 구현·Pi 배포(60fps ✅, 실주행 ❓).
 3. **교차로 재구현**(팔 분류, 거리 기반), Pi 배포(기본 꺼짐).
-4. ESP32-CAM 이식 검토 → `esp32/README.md`, 진행은 "나중에".
 5. AprilTag이 이산 명령에 YOLO보다 유리하다고 판단(실측 전).
 6. 외부 알고리즘 검토 의견 5가지를 코드와 대조: 3개 수정(p99 임계값, 회전 종료, 시뮬레이션 지표), 1개 틀림 확인, 1개 한계로 남김.
 7. `main` 병합(`8037390`), 개선 후보 문서(`a7c0b66`, 브랜치 `docs-tracking-improvements`).
@@ -61,9 +60,7 @@
 1. 상태 LED·부저(`indicator.py`), 차량 Wi-Fi 관리(`wifi.py`, 확인 안 하면 60초 뒤 되돌림).
 2. **천장 카메라 노드**(`overhead.py`)와 **전시 대시보드·3D 화면**(`showcase/`)([천장 카메라](Overhead.md)). USB 웹캠 입력, 데모 모드.
 3. 배포 도구 `setup_pi.sh`, `verify_deployed.sh`, `install_all.sh`.
-4. ESP32-CAM용 C++ 트래커와 PC 골든 테스트([esp32/README.md](../../esp32/README.md)).
-5. COVOLT 차량 보드 I2C 드라이버 조사([covolt/README.md](../../covolt/README.md)).
-6. `webcam3d`: 웹캠 하나로 태그 6자유도 → 브라우저 3D([webcam3d/README.md](../../webcam3d/README.md)).
+4. `webcam3d`: 웹캠 하나로 태그 6자유도 → 브라우저 3D([webcam3d/README.md](../../webcam3d/README.md)).
 
 ## 2026-11-24
 - 시연장 PC 구성 지침(에이전트용, 공개본에서는 뺌).

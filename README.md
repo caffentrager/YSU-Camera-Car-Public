@@ -19,7 +19,6 @@ Raspberry Pi 4 + CSI 카메라(OV5647) + L298N으로 만든 2륜 라인 트레�
 | AprilTag 명령, 뒷면 태그로 앞차 거리·간격 유지 | 🧪 | [AprilTag](docs/wiki/AprilTag.md) |
 | 천장 카메라 + 3D 관제 화면 | 🧪 데모 모드 | [천장 카메라](docs/wiki/Overhead.md) |
 | 웹캠 태그 6자유도 → 브라우저 3D (`webcam3d`) | ✅ PC | [webcam3d](webcam3d/README.md) |
-| ESP32-CAM C++ 트래커 | 🧪 PC 골든 테스트, 보드 ❓ | [esp32](esp32/README.md) |
 
 ## 폴더
 
@@ -29,8 +28,6 @@ cars/         car1~3 코드 (av-brain에서 fork): 컬러선, AprilTag, 추종, 
   tags/         인쇄용 AprilTag PDF·PNG
 showcase/     전시 대시보드와 3D 화면 (PC)
 webcam3d/     USB 웹캠 → 태그 3D (PC 단독)
-esp32/        ESP32-CAM C++ 라인 트래커 (PlatformIO)
-covolt/       COVOLT 차량 보드(I2C) 드라이버
 docs/wiki/    모든 문서
 run_*.bat     PC 데모 실행 파일 (Windows)
 ```

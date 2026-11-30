@@ -49,4 +49,4 @@ Raspberry Pi 4 + CSI 카메라로 선을 따라가는 2륜 라인 트레이서. 
 - [sample_drive_log.csv](sample_drive_log.csv): 실제 주행 기록 예시(열 설명은 [튜닝 가이드](Tuning.md#주행-기록-형식))
 - [junction-wip.patch](junction-wip.patch): 옛 교차로 1차 구현(보관용)
 
-코드 폴더의 설명: [esp32](../../esp32/README.md), [covolt](../../covolt/README.md), [webcam3d](../../webcam3d/README.md)
+코드 폴더의 설명: [webcam3d](../../webcam3d/README.md)

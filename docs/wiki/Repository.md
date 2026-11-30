@@ -26,8 +26,6 @@
 │   └─ test_*.py            각 모듈 테스트 (PC에서 실행)
 ├─ showcase/              전시 대시보드(server.py, :9000)와 3D 화면
 ├─ webcam3d/              USB 웹캠 → 태그 6자유도 → 브라우저 3D (:9100)
-├─ esp32/                 ESP32-CAM C++ 트래커 + PC 골든 테스트
-├─ covolt/                COVOLT 보드(I2C 0x11) 드라이버, UART 조사 스크립트
 ├─ install_all.sh         전시 PC: 모든 차 세팅 → 대조 → 대시보드
 ├─ run_*.bat              Windows 데모 실행 파일
 └─ docs/wiki/             모든 문서 (이 위키). sample_drive_log.csv(주행 기록 예시),
@@ -50,7 +48,6 @@
 | `python cars/test_overhead.py` | 8 passed | 천장 카메라 좌표 |
 | `python cars/test_webcam.py` | 3 passed | 웹캠 입력 |
 | `python webcam3d/test_vision.py` | 10 passed | 태그 6자유도 |
-| `python covolt/test_covolt.py` | ok 5개 | COVOLT I2C(가짜 버스) |
 
 시뮬레이션 표: `progress` 코스 진행률, `mean dev`/`max dev` 선에서 벗어난 픽셀, `lost%` 선 놓친 비율, `ms/frame` 처리 시간. 같은 코스에서 `basic`과 `advanced`를 비교한다.
 
@@ -72,7 +69,7 @@
 | 서비스 파일 `User=pi`, `/home/pi` (자리표시) | `deploy.sh -r`·`setup_pi.sh`가 설치할 때 실제 계정으로 바꿔 넣는다 |
 | 배포 스크립트의 계정 고정 제거 | `~/.ssh/config`의 `User` 또는 `CAR_USER` 환경 변수 |
 | 테스트·데모 데이터의 개인 Wi-Fi 이름 → `HomeAP`, `MyLab` | 개인 정보 |
-| `av-brain/model-tools/`, `docs/wiki/sample_drive_log.csv`, `covolt/uart_probe.py` 추가 | 원래 저장소 밖(개발 PC)에 있던 도구·데이터 |
+| `av-brain/model-tools/`, `docs/wiki/sample_drive_log.csv` 추가 | 원래 저장소 밖(개발 PC)에 있던 도구·데이터 |
 | 문서를 모두 `docs/wiki/`로(`STATUS.md` → `AV-Brain-Status.md` 등), 에이전트용 프롬프트(SD 설치, 시연장 PC) 삭제 | 문서를 한곳에 |
 
 빠진 것: 원래 저장소의 git 이력(비밀번호가 이력에 남아 있어서), `car3-debug` 브랜치의 실험 코드(주행 로그 `/api/log.csv`, 선 놓친 순간 사진, `LOST_FWD`/`MIN_SPEED`/`WHEEL_DEAD`). `sample_drive_log.csv`는 그 실험 코드로 찍은 것이다.
