@@ -1,0 +1,9 @@
+[
+  {
+    "id": "overhead",
+    "name": "웹캠",
+    "host": "localhost",
+    "port": 8095,
+    "role": "overhead"
+  }
+]

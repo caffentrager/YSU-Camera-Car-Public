@@ -1,0 +1,15 @@
+[Unit]
+Description=Overhead (ceiling) camera: finds the tags on the cars and tells where they are (web, port 8090)
+After=network-online.target
+Wants=network-online.target
+Conflicts=tracer-bench.service
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/cars
+ExecStart=/usr/bin/python3 /home/pi/cars/overhead.py --port 8090
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

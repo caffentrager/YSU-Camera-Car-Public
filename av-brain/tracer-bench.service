@@ -1,0 +1,17 @@
+[Unit]
+Description=Line tracer test bench (web)
+After=network-online.target ks5023-pi.service
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi
+# the ks5023-pi console holds the camera and the motor GPIO lines; release them first
+ExecStartPre=+/bin/systemctl stop ks5023-pi.service
+ExecStartPre=/bin/sleep 2
+ExecStart=/usr/bin/python3 /home/pi/tracer_web.py --port 8090
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

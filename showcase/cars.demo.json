@@ -1,0 +1,19 @@
+[
+  {
+    "id": "car1",
+    "name": "1호차",
+    "host": "car1"
+  },
+  {
+    "id": "car2",
+    "name": "2호차",
+    "host": "car2"
+  },
+  {
+    "id": "overhead",
+    "name": "천장 카메라",
+    "host": "localhost",
+    "port": 8095,
+    "role": "overhead"
+  }
+]

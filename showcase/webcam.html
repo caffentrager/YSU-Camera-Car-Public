@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YSU 웹캠 관제</title>
+<style>
+:root{--bg:#070a10;--panel:rgba(14,20,30,.78);--edge:rgba(255,255,255,.1);--text:#e9eef6;--dim:#8794a8;--ok:#30d158;--bad:#ff6961}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:radial-gradient(1000px 700px at 20% -10%,#14213a,transparent 60%),radial-gradient(900px 600px at 100% 110%,#1d1233,transparent 55%),var(--bg);
+  color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+body{display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:14px 24px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:24px}
+.logo b{background:linear-gradient(90deg,#64d2ff,#bf5af2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--dim);font-size:13px}
+.sp{flex:1}
+button,a.btn{font:inherit;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:7px 14px;cursor:pointer;text-decoration:none}
+button:hover,a.btn:hover{border-color:rgba(255,255,255,.35)}
+button.on{border-color:#64d2ff;color:#9fe3ff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:6px}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 24px;min-height:0}
+.card{position:relative;border-radius:18px;background:var(--panel);border:1px solid var(--edge);overflow:hidden;min-height:340px}
+.card h3{position:absolute;left:14px;top:10px;font-size:13px;font-weight:600;color:var(--dim);z-index:2;text-shadow:0 1px 4px #000}
+#live{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+iframe{width:100%;height:100%;border:0;display:block}
+.note{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ffb3ad;background:rgba(7,10,16,.85);z-index:3;line-height:1.7}
+.cars{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px 24px 20px}
+.car{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--edge)}
+.car i{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);flex:none}
+.car b{font-size:17px}
+.car .v{margin-left:auto;text-align:right;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.5}
+.car.gone{opacity:.42}
+.car.gone .v{color:var(--dim)}
+#set{position:fixed;right:0;top:0;bottom:0;width:340px;max-width:92vw;background:#0e1420;border-left:1px solid var(--edge);padding:18px 20px;overflow:auto;transform:translateX(105%);transition:transform .2s;z-index:10}
+#set.open{transform:none}
+#set h2{font-size:17px;margin-bottom:4px}
+#set .g{display:grid;grid-template-columns:110px 1fr;gap:10px 10px;align-items:center;margin:14px 0}
+#set label{font-size:13px;color:var(--dim)}
+#set input[type=number],#set select{width:100%;font:inherit;font-size:14px;color:var(--text);background:#151d29;border:1px solid var(--edge);border-radius:10px;padding:6px 8px}
+#set input[type=range]{width:100%}
+#set .help{font-size:12px;color:var(--dim);line-height:1.6;margin:6px 0 12px}
+#set .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#msg{font-size:13px;color:#9fe3ff;min-height:20px;margin-top:6px}
+@media(max-width:900px){main{grid-template-columns:1fr}.cars{grid-template-columns:1fr}.card{min-height:300px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>YSU</b> 웹캠 관제</div>
+  <div class="sub"><span class="dot" id="dot"></span><span id="st">연결 중…</span></div>
+  <div class="sp"></div>
+  <button id="bset">설정</button>
+  <a class="btn" href="/3d">3D 전체 화면</a>
+</header>
+
+<main>
+  <div class="card"><h3>웹캠 화면 (태그 검출)</h3>
+    <img id="live" alt="웹캠">
+    <div class="note" id="note1"></div>
+  </div>
+  <div class="card"><h3>바닥 위치 (3D)</h3>
+    <iframe src="/3d?embed=1" title="3D"></iframe>
+  </div>
+</main>
+
+<section class="cars" id="cars"></section>
+
+<aside id="set">
+  <h2>웹캠 설정</h2>
+  <div class="help">웹캠을 책상 위에서 아래로 향하게 두고, 높이와 화각을 맞추면 태그 위치(cm)가 정확해집니다.</div>
+  <div class="g">
+    <label>웹캠 번호</label><select id="f_webcam"><option>0</option><option>1</option><option>2</option><option>3</option></select>
+    <label>해상도</label><select id="f_size"><option value="640x480">640×480 (빠름)</option><option value="1280x720">1280×720</option><option value="1920x1080">1920×1080 (선명)</option></select>
+    <label>카메라 높이 (cm)</label><input type="number" id="f_height" min="10" max="500" step="1">
+    <label>화각 (°, 가로)</label><input type="number" id="f_fov" min="30" max="120" step="1">
+    <label>태그 한 변 (cm)</label><input type="number" id="f_tag" min="1" max="30" step="0.1">
+    <label>태그 높이 (cm)</label><input type="number" id="f_roof" min="0" max="50" step="0.5">
+    <label>화면 밝기</label><input type="range" id="f_gain" min="0.5" max="4" step="0.1">
+    <label>프레임 속도</label><select id="f_fps"><option>15</option><option>30</option><option>60</option></select>
+    <label>좌우 뒤집기</label><input type="checkbox" id="f_hflip">
+    <label>상하 뒤집기</label><input type="checkbox" id="f_vflip">
+  </div>
+  <div class="help">
+    <b>태그 높이</b>: 태그가 책상에서 떠 있는 높이. 종이를 책상에 두면 0, 차 지붕에 붙이면 차 높이.<br>
+    <b>화각</b>: 모르면 70 정도로 시작해서, 태그를 화면 양끝으로 옮겨 보며 위치가 맞을 때까지 조정합니다.
+  </div>
+  <div class="row">
+    <button id="cal">바닥 보정 (0번 태그)</button>
+    <button id="calx">보정 해제</button>
+  </div>
+  <div class="help">0번 태그를 책상 한가운데에 바르게 놓고(위쪽이 +y) 누르면 그 자리가 원점(0, 0)이 되고 카메라 기울기까지 계산합니다.</div>
+  <div id="msg"></div>
+</aside>
+
+<script>
+const $=s=>document.querySelector(s);
+const COLORS={10:['car1','#ff453a'],11:['car2','#0a84ff'],12:['car3','#30d158']};
+$('#bset').onclick=()=>{$('#set').classList.toggle('open');$('#bset').classList.toggle('on')};
+
+/* live picture: (re)connect while the node is up */
+let liveOn=false;
+function liveStart(){if(!liveOn){liveOn=true;$('#live').src='/stream/overhead?'+Date.now()}}
+$('#live').onerror=()=>{liveOn=false};
+
+/* cards */
+$('#cars').innerHTML=Object.entries(COLORS).map(([id,[n,c]])=>`<div class="car gone" id="car${id}" style="--c:${c}"><i></i><b>${n}</b><div class="v">안 보임<br>태그 ${id}번</div></div>`).join('');
+function drawCars(tags){
+  for(const id of [10,11,12]){
+    const t=tags.find(t=>t.id===id&&t.age<1),el=$('#car'+id);
+    el.classList.toggle('gone',!t);
+    el.querySelector('.v').innerHTML=t?`x ${t.x} · y ${t.y} cm<br>방향 ${Math.round(t.heading)}° · ${t.speed} cm/s`:`안 보임<br>태그 ${id}번`;
+  }
+}
+
+/* settings: write to the node through /api/overhead/params */
+let busy=0,connected=false,lastErr='';
+async function post(o){busy=Date.now()+1500;
+  try{const r=await fetch('/api/overhead/params',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)$('#msg').textContent='설정을 적용하지 못했습니다'}
+  catch(e){$('#msg').textContent='설정을 적용하지 못했습니다'}}
+const W=()=>window._w||1280;
+$('#f_webcam').onchange=e=>post({webcam:+e.target.value});
+$('#f_size').onchange=e=>post({size:e.target.value.split('x').map(Number)});
+$('#f_height').onchange=e=>post({height_cm:+e.target.value});
+$('#f_fov').onchange=e=>{const f=(W()/2)/Math.tan(+e.target.value*Math.PI/360);post({focal_px:Math.round(f*10)/10})};
+$('#f_tag').onchange=e=>post({tag_cm:+e.target.value});
+$('#f_roof').onchange=e=>post({roof_cm:+e.target.value});
+$('#f_gain').oninput=e=>post({gain:+e.target.value});
+$('#f_fps').onchange=e=>post({fps:+e.target.value});
+$('#f_hflip').onchange=e=>post({hflip:e.target.checked});
+$('#f_vflip').onchange=e=>post({vflip:e.target.checked});
+$('#cal').onclick=async()=>{try{const j=await (await fetch('/api/overhead/calibrate',{method:'POST'})).json();$('#msg').textContent=j.text||''}catch(e){$('#msg').textContent='연결 안 됨'}};
+$('#calx').onclick=async()=>{await post({reset_pose:true});$('#msg').textContent='보정을 해제했습니다 (카메라가 수직 하향이라고 가정)'};
+function fill(id,v){const el=$(id);if(el&&document.activeElement!==el){if(el.type==='checkbox')el.checked=!!v;else el.value=v}}
+
+async function tick(){
+  let s=null;
+  try{const r=await fetch('/api/overhead',{cache:'no-store'});if(r.ok)s=await r.json()}catch(e){}
+  const dot=$('#dot'),st=$('#st'),note=$('#note1');
+  if(!s){dot.className='dot';st.textContent='카메라 프로그램에 연결 안 됨';note.style.display='flex';
+    note.innerHTML='카메라 프로그램(overhead.py)에 연결되어 있지 않습니다.<br>run_webcam.bat 로 시작했는지 확인하세요.';return}
+  const ok=!s.error&&s.fps>0;
+  dot.className='dot'+(ok?' ok':'');
+  const m=s.camera.controls.meta||{};st.textContent=ok?`${s.fps} fps`+(m.format?` (${m.format})`:'')+` · 검출 ${s.detect_ms} ms`+(s.fps<15?' · 느림: 설정에서 프레임 속도/해상도를 낮추거나 조명을 밝게':'')+(s.camera.calibrated?' · 보정됨':' · 보정 전(수직 하향 가정)'):(s.error?'웹캠 오류':'웹캠 시작 중…');
+  if(s.error){note.style.display='flex';note.innerHTML='웹캠 문제: '+s.error.replace(/</g,'&lt;')+'<br>다른 프로그램이 웹캠을 쓰고 있지 않은지, 설정에서 웹캠 번호를 바꿔 보세요.'}
+  else{note.style.display='none';liveStart()}
+  window._w=s.camera.size[0];
+  drawCars(s.tags||[]);
+  if(Date.now()>busy){
+    const c=s.camera;
+    fill('#f_webcam',s.webcam==null?0:s.webcam);fill('#f_size',c.size[0]+'x'+c.size[1]);fill('#f_height',c.height_cm);
+    fill('#f_fov',Math.round(2*Math.atan((c.size[0]/2)/c.focal_px)*180/Math.PI));fill('#f_tag',s.world.tag_cm);fill('#f_roof',s.world.roof_cm);
+    fill('#f_gain',c.controls.gain);fill('#f_fps',c.controls.fps);fill('#f_hflip',c.controls.hflip);fill('#f_vflip',c.controls.vflip);
+  }
+  if(s.message&&!$('#msg').textContent)$('#msg').textContent=s.message;
+}
+setInterval(tick,400);tick();
+</script>
+</body>
+</html>

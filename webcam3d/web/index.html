@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YSU 태그 3D</title>
+<style>
+:root{--bg:#070a10;--panel:rgba(14,20,30,.8);--edge:rgba(255,255,255,.1);--text:#e9eef6;--dim:#8794a8;--ok:#30d158;--bad:#ff6961}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:radial-gradient(1000px 700px at 20% -10%,#14213a,transparent 60%),radial-gradient(900px 600px at 100% 110%,#1d1233,transparent 55%),var(--bg);
+  color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+body{display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:14px 24px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:24px}
+.logo b{background:linear-gradient(90deg,#64d2ff,#bf5af2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--dim);font-size:13px}
+.sp{flex:1}
+button{font:inherit;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:rgba(255,255,255,.35)}
+button.on{border-color:#64d2ff;color:#9fe3ff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:6px}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+main{flex:none;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-auto-rows:clamp(340px,calc(100vh - 300px),760px);gap:16px;padding:0 24px}
+.card{position:relative;border-radius:18px;background:var(--panel);border:1px solid var(--edge);overflow:hidden}
+.card h3{position:absolute;left:14px;top:10px;font-size:13px;font-weight:600;color:var(--dim);z-index:2;text-shadow:0 1px 4px #000}
+#live{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+#c3{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#c3.drag{cursor:grabbing}
+.tools{position:absolute;right:12px;top:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:2;max-width:75%}
+.note{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ffb3ad;background:rgba(7,10,16,.86);z-index:3;line-height:1.7}
+.hint{position:absolute;left:14px;bottom:10px;font-size:12px;color:var(--dim);z-index:2;pointer-events:none}
+.tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 24px 20px}
+.tag{display:flex;align-items:center;gap:12px;padding:11px 15px;border-radius:16px;background:var(--panel);border:1px solid var(--edge)}
+.tag i{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);flex:none}
+.tag b{font-size:16px}
+.tag .v{margin-left:auto;text-align:right;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.55}
+.tag.gone{opacity:.4}
+.empty{padding:16px 24px;color:var(--dim);font-size:14px}
+#set{position:fixed;right:0;top:0;bottom:0;width:340px;max-width:92vw;background:#0e1420;border-left:1px solid var(--edge);padding:18px 20px;overflow:auto;transform:translateX(105%);transition:transform .2s;z-index:10}
+#set.open{transform:none}
+#set h2{font-size:17px;margin-bottom:4px}
+#set .g{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:center;margin:14px 0}
+#set label{font-size:13px;color:var(--dim)}
+#set input[type=number],#set select{width:100%;font:inherit;font-size:14px;color:var(--text);background:#151d29;border:1px solid var(--edge);border-radius:10px;padding:6px 8px}
+#set input[type=range]{width:100%}
+#set .help{font-size:12px;color:var(--dim);line-height:1.6;margin:6px 0 12px}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-auto-rows:380px;padding:0 14px}header{padding:12px 14px}.tags{padding:14px}.tools{top:34px;max-width:96%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>YSU</b> 태그 3D</div>
+  <div class="sub"><span class="dot" id="dot"></span><span id="st">연결 중…</span></div>
+  <div class="sp"></div>
+  <button id="bset">설정</button>
+</header>
+
+<main>
+  <div class="card"><h3>웹캠 화면 (태그 검출)</h3>
+    <img id="live" alt="웹캠">
+    <div class="note" id="note"></div>
+  </div>
+  <div class="card"><h3>3D 장면</h3>
+    <canvas id="c3"></canvas>
+    <div class="tools">
+      <button id="m_orbit" class="on">비스듬히</button><button id="m_top">위에서</button><button id="m_cam">카메라 시점</button>
+      <button id="o_grid" class="on">격자</button><button id="o_trail" class="on">궤적</button><button id="o_car">차 모양</button>
+      <button id="b_reset" title="시점 되돌리기">⟲</button><button id="b_save">이미지 저장</button>
+    </div>
+    <div class="hint">끌기: 회전 · 오른쪽 끌기: 이동 · 휠: 확대/축소 · 더블클릭: 시점 초기화</div>
+  </div>
+</main>
+
+<section class="tags" id="tags"></section>
+
+<aside id="set">
+  <h2>설정</h2>
+  <div class="help">웹캠을 책상 위에서 비스듬히든 수직이든 두고, 인쇄한 태그를 보여 주세요. 태그 한 변의 길이와 화각이 맞아야 거리(cm)가 정확합니다.</div>
+  <div class="g">
+    <label>웹캠 번호</label><select id="f_webcam"><option>0</option><option>1</option><option>2</option><option>3</option></select>
+    <label>해상도</label><select id="f_size"><option value="640x480">640×480 (빠름)</option><option value="1280x720">1280×720</option><option value="1920x1080">1920×1080 (선명)</option></select>
+    <label>프레임 속도</label><select id="f_fps"><option>15</option><option>30</option><option>60</option></select>
+    <label>화각 (°, 가로)</label><input type="number" id="f_fov" min="20" max="140" step="1">
+    <label>태그 한 변 (cm)</label><input type="number" id="f_tag" min="0.5" max="100" step="0.1">
+    <label>기준 태그 번호</label><input type="number" id="f_ref" min="-1" max="586" step="1">
+    <label>화면 밝기</label><input type="range" id="f_gain" min="0.5" max="4" step="0.1">
+    <label>좌우 뒤집기</label><input type="checkbox" id="f_hflip">
+    <label>상하 뒤집기</label><input type="checkbox" id="f_vflip">
+  </div>
+  <div class="help">
+    <b>기준 태그</b>: 이 번호의 태그를 책상에 평평하게 놓으면 그 종이가 바닥, 가운데가 원점(0, 0, 0)이 됩니다. -1이면 카메라가 원점입니다.<br>
+    <b>화각</b>: 모르면 64 정도로 시작해서, 태그를 화면 가장자리로 옮겨도 거리가 변하지 않도록 조정합니다.<br>
+    <b>태그 크기</b>: 인쇄한 검은 사각형 한 변의 실제 길이.
+  </div>
+</aside>
+
+<script>
+const $=s=>document.querySelector(s);
+const CARCOL={10:'#ff453a',11:'#0a84ff',12:'#30d158'},REFCOL='#98a2b3',OTHER=['#ffd60a','#bf5af2','#64d2ff','#ff9f0a','#ff6fae'];
+const colorOf=(id,ref)=>CARCOL[id]||(id===ref?REFCOL:OTHER[id%OTHER.length]);
+let S=null,lastOk=0,busy=0;
+$('#bset').onclick=()=>{$('#set').classList.toggle('open');$('#bset').classList.toggle('on')};
+
+/* ================= math ================= */
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const col=(R,k)=>[R[k],R[3+k],R[6+k]];                         // column k of a row-major 3x3
+const mad=(o,a,x,b,y,c,z)=>[o[0]+a[0]*x+b[0]*y+c[0]*z,o[1]+a[1]*x+b[1]*y+c[1]*z,o[2]+a[2]*x+b[2]*y+c[2]*z];
+
+/* ================= view ================= */
+const cv=$('#c3'),g=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=Math.max(1,W*DPR);cv.height=Math.max(1,H*DPR)}
+addEventListener('resize',resize);resize();new ResizeObserver(resize).observe(cv);
+const V={mode:'orbit',az:-1.25,el:.62,dist:95,t:[0,0,3],grid:true,trail:true,car:false};
+let lastWorld=null;
+function resetView(){
+  const ref=S&&S.world.mode==='tag';
+  V.az=-1.25;V.el=.62;
+  if(ref){V.t=[0,0,3];V.dist=95}else{V.t=[0,45,-8];V.dist=110}
+  if(V.mode==='top'){V.el=1.5;V.az=-Math.PI/2}
+}
+function markMode(m){V.mode=m;['orbit','top','cam'].forEach(k=>$('#m_'+k).classList.toggle('on',k===m))}
+function setMode(m){markMode(m);resetView()}
+$('#m_orbit').onclick=()=>setMode('orbit');$('#m_top').onclick=()=>setMode('top');$('#m_cam').onclick=()=>setMode('cam');
+$('#b_reset').onclick=resetView;cv.ondblclick=resetView;
+for(const [id,k] of [['grid','grid'],['trail','trail'],['car','car']])$('#o_'+id).onclick=()=>{V[k]=!V[k];$('#o_'+id).classList.toggle('on',V[k])};
+$('#o_car').classList.toggle('on',V.car);
+
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(V.mode==='cam')return;cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey};cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.pan){const b=basis(),k=V.dist*.0012;V.t=mad(V.t,b.right,-dx*k,b.up,dy*k,[0,0,0],0)}
+  else{V.az-=dx*.006;V.el=Math.max(-0.2,Math.min(1.52,V.el+dy*.006));if(V.mode==='top')markMode('orbit')}});
+cv.addEventListener('pointerup',()=>{drag=null;cv.classList.remove('drag')});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();V.dist=Math.max(12,Math.min(500,V.dist*Math.exp(e.deltaY*.0012)))},{passive:false});
+
+function basis(){
+  if(V.mode==='cam'&&S){const R=S.camera.R;return{eye:S.camera.t,right:col(R,0),up:col(R,1).map(v=>-v),fwd:col(R,2),vfov:S.vfov_deg}}
+  const ce=Math.cos(V.el),eye=[V.t[0]+V.dist*ce*Math.cos(V.az),V.t[1]+V.dist*ce*Math.sin(V.az),V.t[2]+V.dist*Math.sin(V.el)];
+  const fwd=norm(sub(V.t,eye)),right=norm(cross(fwd,[0,0,1])),up=cross(right,fwd);
+  return{eye,right,up,fwd,vfov:48};
+}
+let B=null,FOC=1;
+function P(p){const d=sub(p,B.eye),z=dot(d,B.fwd);if(z<1)return null;return[W/2+FOC*dot(d,B.right)/z,H/2-FOC*dot(d,B.up)/z,z]}
+
+/* ================= scene ================= */
+function line(a,b,color,w,items,depth,dash){items.push({z:depth,draw(){const p=P(a),q=P(b);if(!p||!q)return;g.strokeStyle=color;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();g.setLineDash([])}})}
+function poly(pts,fill,stroke,lw){const q=pts.map(P);if(q.some(v=>!v))return;g.beginPath();q.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1;g.stroke()}}
+const depthOf=p=>{const d=sub(p,B.eye);return dot(d,B.fwd)};
+function shade(hex,f){const n=parseInt(hex.slice(1),16),c=[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*f))));return`rgb(${c})`}
+
+function drawGrid(){
+  if(!V.grid||!S||S.world.mode!=='tag')return;
+  const N=60,step=10;
+  poly([[-N,-N,0],[N,-N,0],[N,N,0],[-N,N,0]],'rgba(110,150,210,.07)',null);
+  for(let k=-N;k<=N;k+=step){
+    for(const [a,b,c] of [[[k,-N,0],[k,N,0],k],[[-N,k,0],[N,k,0],k]]){
+      const p=P(a),q=P(b);if(!p||!q)continue;
+      g.strokeStyle=c===0?'rgba(255,255,255,.28)':'rgba(255,255,255,.09)';g.lineWidth=c===0?1.4:1;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();
+    }
+  }
+}
+
+function tagItems(t,items,labels){
+  const R=t.R,ex=col(R,0),ey=col(R,1),ez=col(R,2),c=t.t,tag=S.tag_cm,cell=tag/8,ref=S.world.ref_id;
+  const clr=colorOf(t.id,ref),fade=t.age>0.2?.4:1;
+  const at=(x,y,z)=>mad(c,ex,x,ey,y,ez,z);
+  const dz=depthOf(c);
+  if(V.car&&CARCOL[t.id]){                                   // the car under its roof tag: 20 x 13 x 8 cm
+    const L=20,Wd=13,Hh=8,v=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([a,b])=>[at(b*Wd/2,a*L/2,0),at(b*Wd/2,a*L/2,-Hh)]);
+    const side=(i,j,f)=>({pts:[v[i][0],v[j][0],v[j][1],v[i][1]],fill:shade(clr,f)});
+    for(const s of [side(0,1,.78),side(1,2,.62),side(2,3,.7),side(3,0,.55),{pts:[v[0][0],v[1][0],v[2][0],v[3][0]],fill:shade(clr,1.1)}]){
+      const mid=s.pts.reduce((a,p)=>[a[0]+p[0]/s.pts.length,a[1]+p[1]/s.pts.length,a[2]+p[2]/s.pts.length],[0,0,0]);
+      items.push({z:depthOf(mid)+.5,draw(){g.globalAlpha=fade;poly(s.pts,s.fill,'rgba(0,0,0,.35)');g.globalAlpha=1}});
+    }
+  }
+  // the tag itself: white card, black cells, axes. Drawn as ONE item so its parts keep their order.
+  const hs=tag*.625,bits=t.bits||'';
+  items.push({z:dz-1,draw(){
+    g.globalAlpha=fade;
+    poly([at(-hs,hs,0),at(hs,hs,0),at(hs,-hs,0),at(-hs,-hs,0)],'#f4f6fa','rgba(0,0,0,.5)');
+    if(bits.length===64)for(let i=0;i<8;i++)for(let j=0;j<8;j++)if(bits[i*8+j]==='1'){
+      const x0=(j-4)*cell,x1=(j-3)*cell,y0=(4-i)*cell,y1=(3-i)*cell;poly([at(x0,y0,.02),at(x1,y0,.02),at(x1,y1,.02),at(x0,y1,.02)],'#0b0e14',null)}
+    g.globalAlpha=1;
+    const o=P(at(0,0,.05));if(o){for(const [d,cl] of [[[1,0,0],'#ff453a'],[[0,1,0],'#30d158'],[[0,0,1],'#0a84ff']]){
+      const e=P(at(d[0]*tag*.9,d[1]*tag*.9,d[2]*tag*.9+.05));if(e){g.strokeStyle=cl;g.lineWidth=2.5;g.beginPath();g.moveTo(o[0],o[1]);g.lineTo(e[0],e[1]);g.stroke()}}}
+  }});
+  // edge glow in the tag's colour so it is easy to follow
+  items.push({z:dz-1.1,draw(){g.globalAlpha=fade;poly([at(-hs,hs,0),at(hs,hs,0),at(hs,-hs,0),at(-hs,-hs,0)],null,clr,2.5);g.globalAlpha=1}});
+  if(S.world.mode==='tag'&&c[2]>.8){                         // height above the table: drop line and a shadow on the grid
+    line(c,[c[0],c[1],0],'rgba(255,255,255,.35)',1,items,dz+.2,[4,4]);
+    items.push({z:dz+.3,draw(){poly([[c[0]-tag/2,c[1]-tag/2,0],[c[0]+tag/2,c[1]-tag/2,0],[c[0]+tag/2,c[1]+tag/2,0],[c[0]-tag/2,c[1]+tag/2,0]],'rgba(0,0,0,.28)',null)}});
+  }
+  const lp=at(0,0,0);labels.push({p:[lp[0],lp[1],lp[2]+tag*1.1],text:t.name,color:clr,fade});
+}
+
+function frustum(items){
+  if(V.mode==='cam'||!S)return;
+  const R=S.camera.R,t=S.camera.t,D=14,hw=D*Math.tan(S.hfov_deg*Math.PI/360),hh=D*Math.tan(S.vfov_deg*Math.PI/360);
+  const cx=[col(R,0),col(R,1),col(R,2)];
+  const pt=(x,y)=>mad(t,cx[0],x,cx[1],y,cx[2],D);
+  const cs=[pt(-hw,-hh),pt(hw,-hh),pt(hw,hh),pt(-hw,hh)],z=depthOf(t);
+  for(const c of cs)line(t,c,'rgba(150,190,255,.55)',1,items,z);
+  for(let i=0;i<4;i++)line(cs[i],cs[(i+1)%4],'rgba(150,190,255,.8)',1.5,items,z);
+  items.push({z:z,draw(){const p=P(t);if(!p)return;g.fillStyle='#9fc4ff';g.beginPath();g.arc(p[0],p[1],4,0,7);g.fill();g.fillStyle='rgba(159,196,255,.9)';g.font='12px system-ui,"Malgun Gothic"';g.fillText('웹캠',p[0]+8,p[1]-6)}});
+}
+
+function drawScene(){
+  g.setTransform(DPR,0,0,DPR,0,0);
+  const bg=g.createRadialGradient(W*.3,H*.1,10,W*.5,H*.6,Math.max(W,H));bg.addColorStop(0,'#16223a');bg.addColorStop(1,'#080b14');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  if(!S)return;
+  B=basis();FOC=(H/2)/Math.tan(B.vfov*Math.PI/360);
+  drawGrid();
+  const items=[],labels=[];
+  if(V.trail)for(const t of S.tags){const clr=colorOf(t.id,S.world.ref_id);for(let i=1;i<t.trail.length;i++)line(t.trail[i-1],t.trail[i],clr,1.5,items,-1e9+i)}
+  frustum(items);
+  for(const t of S.tags)tagItems(t,items,labels);
+  items.sort((a,b)=>b.z-a.z);
+  for(const it of items)it.draw();
+  g.font='600 13px system-ui,"Malgun Gothic"';g.textAlign='center';
+  for(const l of labels){const p=P(l.p);if(!p)continue;g.globalAlpha=l.fade;const w=g.measureText(l.text).width+16;
+    g.fillStyle='rgba(10,14,22,.82)';g.beginPath();g.roundRect?g.roundRect(p[0]-w/2,p[1]-16,w,22,11):g.rect(p[0]-w/2,p[1]-16,w,22);g.fill();
+    g.strokeStyle=l.color;g.lineWidth=1.5;g.stroke();g.fillStyle='#fff';g.fillText(l.text,p[0],p[1]);g.globalAlpha=1}
+  g.textAlign='start';
+  if(!S.tags.length){g.fillStyle='#8794a8';g.font='15px system-ui,"Malgun Gothic"';g.textAlign='center';g.fillText('태그가 보이지 않습니다. 인쇄한 태그를 웹캠 앞에 보여 주세요.',W/2,H/2);g.textAlign='start'}
+}
+function frame(){drawScene();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+
+$('#b_save').onclick=()=>{drawScene();cv.toBlob(b=>{const a=document.createElement('a'),d=new Date(),p=n=>String(n).padStart(2,'0');
+  a.href=URL.createObjectURL(b);a.download=`tag3d_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})};
+
+/* ================= cards + status + settings ================= */
+let cardsT=0;
+function drawCards(){
+  if(Date.now()-cardsT<250)return;cardsT=Date.now();
+  const el=$('#tags');
+  if(!S.tags.length){el.innerHTML='<div class="empty">검출된 태그가 없습니다.</div>';return}
+  el.innerHTML=S.tags.map(t=>`<div class="tag${t.age>.2?' gone':''}" style="--c:${colorOf(t.id,S.world.ref_id)}"><i></i><b>${t.name}</b><div class="v">x ${t.t[0]} · y ${t.t[1]} · z ${t.t[2]} cm<br>방향 ${Math.round(t.yaw)}° · 기울기 ${Math.round(t.tilt)}° · 거리 ${t.dist} cm</div></div>`).join('');
+}
+function fill(id,v){const el=$(id);if(el&&document.activeElement!==el){if(el.type==='checkbox')el.checked=!!v;else el.value=v}}
+async function post(o){busy=Date.now()+1500;try{await fetch('/api/params',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})}catch(e){}}
+$('#f_webcam').onchange=e=>post({webcam:+e.target.value});
+$('#f_size').onchange=e=>post({size:e.target.value.split('x').map(Number)});
+$('#f_fps').onchange=e=>post({fps:+e.target.value});
+$('#f_fov').onchange=e=>post({fov_deg:+e.target.value});
+$('#f_tag').onchange=e=>post({tag_cm:+e.target.value});
+$('#f_ref').onchange=e=>post({ref_id:+e.target.value});
+$('#f_gain').oninput=e=>post({gain:+e.target.value});
+$('#f_hflip').onchange=e=>post({hflip:e.target.checked});
+$('#f_vflip').onchange=e=>post({vflip:e.target.checked});
+let liveOn=false;$('#live').onerror=()=>{liveOn=false};
+
+async function poll(){
+  try{
+    const r=await fetch('/api/state',{cache:'no-store'});S=await r.json();lastOk=Date.now();
+    const ok=!S.error&&S.fps>0,note=$('#note');
+    $('#dot').className='dot'+(ok?' ok':'');
+    const ref=S.world.mode==='tag'?`기준: ${S.world.ref_id}번 태그(바닥)`:(S.world.ref_id!=null?`기준 ${S.world.ref_id}번 태그를 찾는 중 · 카메라 기준`:'기준: 카메라');
+    $('#st').textContent=S.error?'웹캠 오류':(ok?`${S.fps} fps`+(S.format&&S.format!=='demo'?` (${S.format})`:'')+(S.source==='demo'?' · 데모':'')+` · 검출 ${S.detect_ms} ms · 태그 ${S.seen.length}개 · ${ref}`+(S.fps<15&&S.source!=='demo'?' · 느림: 설정에서 해상도를 낮추거나 조명을 밝게':''):'웹캠 시작 중…');
+    if(S.error){note.style.display='flex';note.textContent='';note.append('웹캠 문제: '+S.error,document.createElement('br'),'다른 프로그램이 웹캠을 쓰고 있지 않은지, 설정에서 웹캠 번호를 바꿔 보세요.')}
+    else{note.style.display='none';if(!liveOn){liveOn=true;$('#live').src='/stream.mjpg?'+Date.now()}}
+    if(lastWorld!==S.world.mode){lastWorld=S.world.mode;if(V.mode!=='cam')resetView()}
+    drawCards();
+    if(Date.now()>busy){const p=S.params;fill('#f_webcam',p.webcam);fill('#f_size',p.size[0]+'x'+p.size[1]);fill('#f_fps',p.fps);fill('#f_fov',p.fov_deg);fill('#f_tag',p.tag_cm);fill('#f_ref',p.ref_id==null?-1:p.ref_id);fill('#f_gain',p.gain);fill('#f_hflip',p.hflip);fill('#f_vflip',p.vflip)}
+  }catch(e){
+    if(Date.now()-lastOk>2500){$('#dot').className='dot';$('#st').textContent='프로그램에 연결 안 됨';const n=$('#note');n.style.display='flex';n.textContent='프로그램(app.py)이 꺼져 있습니다.'}
+  }
+  setTimeout(poll,50);
+}
+poll();
+</script>
+</body>
+</html>

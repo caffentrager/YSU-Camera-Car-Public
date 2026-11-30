@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YSU Camera Car</title>
+<style>
+:root{
+  --bg:#080c13; --panel:#10161f; --panel2:#151d29; --edge:rgba(255,255,255,.08); --text:#e9eef6; --dim:#8794a8;
+  --run:#30d158; --preview:#0a84ff; --stop:#ff453a; --slow:#ffd60a; --lost:#ff2d92; --backing:#ff9f0a;
+  --fault:#ff453a; --lowpower:#64d2ff; --off:#566274;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(1200px 700px at 15% -10%,#14213a 0%,transparent 60%),radial-gradient(900px 600px at 100% 110%,#1a1230 0%,transparent 55%),var(--bg);
+  color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;cursor:default}
+body.idle{cursor:none}
+header{display:flex;align-items:center;gap:20px;padding:14px 28px;flex:none}
+.logo{font-weight:800;font-size:26px;letter-spacing:.4px}
+.logo b{background:linear-gradient(90deg,#64d2ff,#bf5af2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{color:var(--dim);font-size:14px;letter-spacing:.3px}
+.sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600}
+.conn{font-size:14px;color:var(--dim);padding:6px 12px;border:1px solid var(--edge);border-radius:99px;background:var(--panel)}
+.conn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--run);margin-right:7px;vertical-align:0;box-shadow:0 0 8px var(--run)}
+.conn.bad i{background:var(--stop);box-shadow:0 0 8px var(--stop)}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:7px 14px;font-size:13px;cursor:pointer}
+button:hover{background:var(--panel2)}
+button.danger{border-color:rgba(255,69,58,.5);color:#ff8a82}
+main{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));grid-template-rows:minmax(0,1fr);gap:18px;padding:6px 28px 14px}
+main.one .car{display:none}main.one .car.focus{display:flex}
+.car{--c:var(--off);background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--edge);border-radius:20px;
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;position:relative;transition:box-shadow .3s,border-color .3s;
+  box-shadow:0 0 0 0 transparent,0 10px 30px rgba(0,0,0,.35)}
+.car.on{border-color:color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 28px -6px var(--c),0 10px 30px rgba(0,0,0,.35)}
+.vid{position:relative;background:#05080c;flex:1;min-height:180px;width:100%;overflow:hidden}
+.vid img,.vid canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 78%;display:block}
+.vid .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent 28%,transparent 70%,rgba(0,0,0,.5));pointer-events:none}
+.name{position:absolute;left:14px;top:12px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--lc,#888);box-shadow:0 0 10px var(--lc,#888)}
+.sub{font-weight:500;font-size:13px;color:#cfd7e4;opacity:.9}
+.pill{position:absolute;right:12px;top:12px;display:flex;align-items:center;gap:8px;padding:6px 13px;border-radius:99px;font-weight:700;font-size:15px;
+  color:#07101a;background:var(--c);box-shadow:0 0 18px -2px var(--c)}
+.pill.blink{animation:bl .8s steps(2,jump-none) infinite}
+@keyframes bl{50%{opacity:.35}}
+.off{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;background:rgba(5,8,12,.82);
+  color:var(--dim);letter-spacing:4px;font-weight:700;font-size:20px}
+.off small{letter-spacing:.5px;font-weight:400;font-size:13px}
+.car.dead .off{display:flex}
+.body{padding:14px 16px 14px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.row{display:grid;grid-template-columns:34px 1fr 52px;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+.track{position:relative;height:10px;border-radius:99px;background:rgba(255,255,255,.07)}
+.track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.25)}
+.fill{position:absolute;top:0;bottom:0;border-radius:99px;transition:left .12s,width .12s,background .2s}
+.mark{position:absolute;top:-4px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 10px #fff;transition:left .12s}
+.val{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:rgba(255,255,255,.04);border:1px solid var(--edge);border-radius:12px;padding:8px 6px;text-align:center}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--dim);letter-spacing:.4px}
+.stat.hot b{color:var(--backing)}.stat.bad b{color:var(--stop)}.stat.good b{color:var(--run)}
+.signs{display:flex;flex-wrap:wrap;gap:8px;min-height:36px;align-items:center}
+.chip{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(10,132,255,.16);color:#8ec5ff;border:1px solid rgba(10,132,255,.35)}
+.chip.stop{background:rgba(255,69,58,.16);color:#ff9d96;border-color:rgba(255,69,58,.4)}
+.chip.slow{background:rgba(255,214,10,.14);color:#ffe66e;border-color:rgba(255,214,10,.4)}
+.chip.go{background:rgba(48,209,88,.15);color:#7ee79b;border-color:rgba(48,209,88,.4)}
+.chip.lead{background:rgba(100,210,255,.15);color:#8ee0ff;border-color:rgba(100,210,255,.45)}
+.chip.none{background:none;border:none;color:var(--dim);font-weight:400}
+footer{flex:none;display:flex;align-items:center;gap:18px;padding:10px 28px 14px;color:var(--dim);font-size:13px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:6px}
+.leg i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.keys{margin-left:auto;opacity:.8}
+kbd{border:1px solid var(--edge);border-radius:6px;padding:1px 6px;background:var(--panel)}
+#banner{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;padding:8px 18px;border-radius:99px;background:#3a1411;border:1px solid var(--stop);color:#ffb3ad;font-weight:600;z-index:5}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:none;padding:10px 20px;border-radius:14px;background:#1b2433;border:1px solid var(--edge);z-index:5}
+@media (max-width:900px){header{flex-wrap:wrap}.tag{display:none}main{grid-template-columns:1fr;grid-template-rows:none;overflow:auto}body{overflow:auto}.vid{flex:none;aspect-ratio:4/3}}
+
+.wf{position:absolute;left:12px;bottom:10px;display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:600;
+  background:rgba(8,12,19,.72);border:1px solid var(--edge);color:#dfe7f3;cursor:pointer;backdrop-filter:blur(4px)}
+.wf:hover{border-color:rgba(255,255,255,.35)}
+.wf i{display:inline-flex;align-items:flex-end;gap:2px;height:13px}
+.wf i b{width:3px;border-radius:1px;background:rgba(255,255,255,.22)}
+.wf i b:nth-child(1){height:4px}.wf i b:nth-child(2){height:7px}.wf i b:nth-child(3){height:10px}.wf i b:nth-child(4){height:13px}
+.wf.g i b.on{background:#30d158}.wf.y i b.on{background:#ffd60a}.wf.r i b.on{background:#ff453a}
+.wf.none{color:#ff9d96}
+#wfm{position:fixed;inset:0;background:rgba(3,6,10,.7);display:none;align-items:center;justify-content:center;z-index:20;backdrop-filter:blur(3px)}
+#wfm .box{width:min(560px,92vw);max-height:88vh;overflow:auto;background:var(--panel2);border:1px solid var(--edge);border-radius:18px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#wfm h3{font-size:20px;margin-bottom:4px}
+.wfr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)}
+.wfr .t{flex:1;min-width:0}.wfr .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wfr .t span{font-size:12px;color:var(--dim)}
+#wfm input{font:inherit;background:var(--panel);border:1px solid var(--edge);color:var(--text);border-radius:10px;padding:7px 10px;min-width:0;flex:1}
+#wfpend{display:none;margin:10px 0;padding:10px 12px;border-radius:12px;background:#3a2a0c;border:1px solid #8a5a00;color:#ffd48a}
+</style>
+</head>
+<body>
+<div id="wfm"><div class="box">
+  <h3 id="wft">Wi-Fi</h3><div class="sub" id="wfi">-</div>
+  <div id="wfpend"></div>
+  <div style="display:flex;gap:8px;margin:12px 0 6px"><button id="wfscan">주변 Wi-Fi 검색</button><button id="wfclose" style="margin-left:auto">닫기</button></div>
+  <div id="wfl"></div>
+  <div style="margin-top:12px"><b style="font-size:14px">새 네트워크 추가</b>
+   <div style="display:flex;gap:8px;margin-top:6px"><input id="wfssid" placeholder="SSID"><input id="wfpw" type="password" placeholder="비밀번호 (열린 네트워크는 비움)" autocomplete="off"><button id="wfgo">연결</button></div></div>
+  <div class="sub" id="wfmsg" style="margin-top:10px"></div>
+  <div class="sub" style="margin-top:8px;font-size:12px">바꾸면 차가 새 네트워크로 옮겨 가고, 이 창에서 "확인"을 누르지 않으면 60초 뒤 원래 네트워크로 자동 복귀합니다. 주행(ARM) 중인 차는 바꿀 수 없습니다.</div>
+</div></div>
+<div id="banner">서버 연결이 끊겼습니다</div>
+<div id="toast"></div>
+<header>
+  <div class="logo"><b>YSU</b> Camera Car</div>
+  <div class="tag">라인 트레이싱 · AprilTag 표지판 · 앞차 거리 측정</div>
+  <div class="sp"></div>
+  <div class="conn" id="conn"><i></i><span id="connt">연결 중…</span></div>
+  <a class="btn" href="/3d" title="천장 카메라 3D 화면" style="font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:7px 14px;text-decoration:none">3D 관제</a>
+  <button id="bview" title="C">영상: 컬러</button>
+  <button id="bfull" title="F">전체화면</button>
+  <button id="bstop" class="danger" title="S">전체 정지</button>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+<main id="grid"></main>
+<footer>
+  <span class="leg" style="--c:var(--preview)"><i></i>대기</span>
+  <span class="leg" style="--c:var(--run)"><i></i>주행</span>
+  <span class="leg" style="--c:var(--slow)"><i></i>감속</span>
+  <span class="leg" style="--c:var(--stop)"><i></i>정지</span>
+  <span class="leg" style="--c:var(--lost)"><i></i>선 놓침</span>
+  <span class="leg" style="--c:var(--backing)"><i></i>후진</span>
+  <span class="leg" style="--c:var(--lowpower)"><i></i>저전압</span>
+  <span class="keys"><kbd>C</kbd> 영상 전환 · <kbd>F</kbd> 전체화면 · <kbd>S</kbd> 전체 정지 · 카드 클릭: 확대</span>
+</footer>
+<script>
+const MODES={run:['주행 중','--run'],preview:['대기','--preview'],stop:['정지','--stop'],slow:['감속','--slow'],lost:['선 놓침','--lost'],
+  backing:['후진','--backing'],fault:['오류','--fault'],lowpower:['저전압','--lowpower']};
+const BLINK={lost:1,backing:1,fault:1,lowpower:1};
+const HUES=[['빨강',106,'#ff3b30'],['주황',129,'#ff9500'],['노랑',167,'#ffd60a'],['초록',240,'#30d158'],['하늘',286,'#64d2ff'],['파랑',347,'#0a84ff'],['분홍',60,'#ff2d92']];
+const CARN={10:'1호차',11:'2호차',12:'3호차'},SIGNX={4:'좌',5:'우',6:'직진'};
+const $=s=>document.querySelector(s);
+const q=new URLSearchParams(location.search);
+const MOCK=q.has('mock');
+let view=q.get('view')==='gray'?'gray':'color',focusId=null,cards={},lastOk=0,last=null;
+
+function lineColor(l){
+  if(!l||l.mode===0)return['검은 선','#cfd7e4'];
+  let best=HUES[0],bd=999;
+  for(const h of HUES){const d=Math.min(Math.abs(h[1]-l.hue),360-Math.abs(h[1]-l.hue));if(d<bd){bd=d;best=h}}
+  return[best[0]+' 선',best[2]];
+}
+function signChip(id,ids){
+  if(id===ids.ID_STOP)return['stop','🛑','정지'];
+  if(id===ids.ID_HALT)return['stop','✋','일시정지'];
+  if(id===ids.ID_SLOW)return['slow','🐢','감속'];
+  if(id===ids.ID_FAST)return['go','🏁','속도 복귀'];
+  if(id===ids.ID_LEAD)return['lead','🚗','앞차'+(CARN[id]?' ('+CARN[id]+')':'')];
+  if(CARN[id])return['','🚙',CARN[id]+' 뒤 태그'];
+  if(SIGNX[id])return['','🔖',SIGNX[id]];
+  return['','❔','태그 '+id];
+}
+function build(c){
+  const el=document.createElement('article');el.className='car dead';el.dataset.id=c.id;
+  el.innerHTML=`<div class="vid"><img alt=""><canvas width="640" height="480" style="display:none"></canvas><div class="shade"></div>
+    <div class="name"><i class="dot"></i><span class="nm"></span><span class="sub"></span></div><div class="pill"></div>
+    <div class="wf none"><i><b></b><b></b><b></b><b></b></i><span>Wi-Fi</span></div>
+    <div class="off"><div>OFFLINE</div><small>전원 또는 네트워크 확인</small></div></div>
+    <div class="body">
+      <div class="row"><span>L</span><div class="track"><div class="fill" data-k="l"></div></div><span class="val" data-k="lv"></span></div>
+      <div class="row"><span>R</span><div class="track"><div class="fill" data-k="r"></div></div><span class="val" data-k="rv"></span></div>
+      <div class="row"><span>선</span><div class="track"><div class="mark" data-k="m"></div></div><span class="val" data-k="ev"></span></div>
+      <div class="stats">
+        <div class="stat" data-k="s1"><b>-</b><span>제어 fps</span></div>
+        <div class="stat" data-k="s2"><b>-</b><span>온도</span></div>
+        <div class="stat" data-k="s3"><b>-</b><span>CPU</span></div>
+        <div class="stat" data-k="s4"><b>-</b><span>앞차 거리</span></div>
+      </div>
+      <div class="signs" data-k="signs"></div>
+    </div>`;
+  el.addEventListener('click',()=>{focusId=focusId===c.id?null:c.id;applyFocus()});
+  el.querySelector('.wf').addEventListener('click',e=>{e.stopPropagation();wfOpen(c.id)});
+  $('#grid').append(el);
+  cards[c.id]={el,img:el.querySelector('img'),cv:el.querySelector('canvas'),src:'',gl:{}};
+  el.querySelectorAll('[data-k]').forEach(n=>cards[c.id].gl[n.dataset.k]=n);
+  return cards[c.id];
+}
+function applyFocus(){
+  $('#grid').classList.toggle('one',!!focusId);
+  for(const id in cards)cards[id].el.classList.toggle('focus',id===focusId);
+}
+function bar(fillEl,v){
+  const w=Math.min(1,Math.abs(v))*50;
+  fillEl.style.width=w+'%';fillEl.style.left=(v>=0?50:50-w)+'%';
+  fillEl.style.background=v>=0?'linear-gradient(90deg,#1f9d4a,#30d158)':'linear-gradient(90deg,#ff453a,#c4352c)';
+}
+function paint(c){
+  const k=cards[c.id]||build(c);
+  const on=c.online;
+  k.el.classList.toggle('dead',!on);
+  const[lt,lc]=lineColor(c.line);
+  k.el.style.setProperty('--lc',lc);
+  k.el.querySelector('.nm').textContent=c.name;
+  k.el.querySelector('.sub').textContent=on?lt:'';
+  const pill=k.el.querySelector('.pill');
+  if(!on){k.el.style.setProperty('--c','var(--off)');k.el.classList.remove('on');pill.textContent='연결 없음';pill.classList.remove('blink');
+    if(!MOCK&&k.img.getAttribute('src'))k.img.removeAttribute('src');k.src='';return}
+  const m=MODES[c.mode]||MODES.preview;
+  k.el.style.setProperty('--c','var('+m[1]+')');
+  k.el.classList.add('on');
+  pill.textContent=m[0];pill.classList.toggle('blink',!!BLINK[c.mode]);
+  if(!MOCK){
+    if(k.src!==view){k.src=view;k.nonce=Date.now();k.img.src='/stream/'+c.id+(view==='color'?'?view=color':'?view=gray')+'&t='+k.nonce}
+  }
+  const wf=k.el.querySelector('.wf'),w=c.wifi;
+  if(w&&w.ssid){const[cl,n]=wfBars(w.signal||0);wf.className='wf '+cl;wf.querySelectorAll('b').forEach((b,i)=>b.classList.toggle('on',i<n));wf.querySelector('span').textContent=w.ssid+' · '+(w.signal||0)+'%'}
+  else{wf.className='wf none';wf.querySelectorAll('b').forEach(b=>b.classList.remove('on'));wf.querySelector('span').textContent=w?'Wi-Fi 없음':'Wi-Fi 확인 중'}
+  bar(k.gl.l,c.left||0);bar(k.gl.r,c.right||0);
+  k.gl.lv.textContent=(c.left||0).toFixed(2);k.gl.rv.textContent=(c.right||0).toFixed(2);
+  const e=c.err;
+  k.gl.m.style.left=((e==null?0:e)+1)*50+'%';k.gl.m.style.opacity=e==null?.25:1;
+  k.gl.ev.textContent=e==null?'놓침':(e>=0?'+':'')+e.toFixed(2);
+  const set=(key,txt,cls)=>{const s=k.gl[key];s.querySelector('b').textContent=txt;s.className='stat '+(cls||'')};
+  set('s1',c.fps!=null?Math.round(c.fps):'-',c.fps>=55?'good':(c.fps<40?'bad':''));
+  set('s2',c.temp!=null?Math.round(c.temp)+'°':'-',c.temp>=75?'bad':(c.temp>=65?'hot':''));
+  set('s3',c.cpu!=null?c.cpu+'%':'-',c.cpu>=90?'hot':'');
+  const z=c.tags&&c.tags.pose?c.tags.pose.z:null;
+  set('s4',z!=null?Math.round(z*100)+' cm':'-',z!=null&&z<0.15?'bad':'');
+  const sg=k.gl.signs;sg.textContent='';
+  const seen=(c.tags&&c.tags.enabled)?c.tags.seen:[];
+  if(!seen.length){const n=document.createElement('span');n.className='chip none';n.textContent=(c.tags&&c.tags.enabled)?'보이는 표지판 없음':'표지판 인식 꺼짐';sg.append(n)}
+  for(const t of seen){const[cl,ic,tx]=signChip(t.id,c.tags.ids);const n=document.createElement('span');n.className='chip '+cl;n.textContent=ic+' '+tx;sg.append(n)}
+  if(c.undervolt){const n=document.createElement('span');n.className='chip stop';n.textContent='⚡ 전압 부족';sg.append(n)}
+}
+async function tick(){
+  try{
+    let d;
+    if(MOCK)d=mock();else{const r=await fetch('/api/cars',{cache:'no-store'});d=await r.json()}
+    lastOk=Date.now();last=d;
+    $('#banner').style.display='none';
+    let n=0,tot=0;
+    for(const c of d.cars){tot++;if(c.online)n++;paint(c);cards[c.id].el.style.display=c.hidden?'none':''}
+    $('#conn').className='conn'+(n===0?' bad':'');$('#connt').textContent=`차량 ${n} / ${tot} 연결`;
+    applyFocus();
+  }catch(e){
+    if(Date.now()-lastOk>2500){$('#banner').style.display='block'}
+  }
+}
+/* ---- preview without cars: ?mock=1 ---- */
+function mock(){
+  const t=Date.now()/1000,out=[];
+  const defs=[['car1','1호차',106,'run'],['car2','2호차',347,'slow']];
+  defs.forEach(([id,name,hue,mode],i)=>{
+    const e=Math.sin(t*1.1+i)*0.55;
+    out.push({id,name,host:id,online:true,armed:mode!=='preview',err:e,left:0.42+e*0.3,right:0.42-e*0.3,fps:60-i*3,temp:52+i*5+Math.sin(t)*2,cpu:38+i*9,
+      wifi:{ssid:i===0?'PiCar':'Expo-5G',signal:i===0?72:48+Math.round(Math.sin(t)*8)},mode:(i===1&&Math.floor(t/4)%3===1)?'lost':mode,line:{mode:1,hue},undervolt:i===1&&Math.floor(t/20)%2===1,
+      tags:{enabled:true,state:'idle',seen:i===0?[{id:11,side:60},{id:2,side:40}]:(i===1?[{id:0,side:50}]:[]),ids:{ID_STOP:0,ID_HALT:1,ID_SLOW:2,ID_FAST:3,ID_LEAD:11},
+      pose:i===0?{z:0.18+0.05*Math.sin(t)}:null}});
+  });
+  for(const c of out){const k=cards[c.id];if(k&&c.online)mockDraw(k,c,t)}
+  return{time:t,cars:out};
+}
+function mockDraw(k,c,t){
+  const cv=k.cv;cv.style.display='block';k.img.style.display='none';
+  const g=cv.getContext('2d'),W=640,H=480;
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#2a2f36');gr.addColorStop(.3,'#10141a');gr.addColorStop(1,'#0a0d11');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const col=lineColor(c.line)[1];
+  g.strokeStyle=col;g.lineWidth=26;g.lineCap='round';
+  const sh=Math.sin(t*0.8)*60;
+  g.beginPath();g.moveTo(320+sh,H+20);g.bezierCurveTo(310+sh,330,420-sh,260,540,170);g.stroke();
+  g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.beginPath();g.moveTo(320+sh,H);g.bezierCurveTo(310+sh,330,420-sh,260,540,170);g.stroke();
+  g.fillStyle='#ff2d92';g.beginPath();g.arc(430-sh*.3,265,9,0,7);g.fill();
+}
+
+/* ---- Wi-Fi of a car: shown on the card, changed in a dialog (talks to the car through this server) ---- */
+let wfCar=null,wfTimer=null;
+function wfBars(sig){return sig>=60?['g',4]:sig>=45?['g',3]:sig>=30?['y',2]:['r',1]}
+function wfEl(parent,text,sub,btns){const d=document.createElement('div');d.className='wfr';const t=document.createElement('div');t.className='t';
+  const b=document.createElement('b');b.textContent=text;t.append(b);if(sub){const s=document.createElement('span');s.textContent=sub;t.append(s)}
+  d.append(t);for(const x of btns||[])d.append(x);parent.append(d)}
+function wfB(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
+async function wfCall(path,method,body){
+  try{const r=await fetch(path,{method:method||'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});return await r.json()}
+  catch(e){return{ok:false,text:'요청이 끊겼습니다 (네트워크가 바뀌는 중일 수 있습니다)'}}}
+async function wfLoad(scan,rescan){
+  if(!wfCar)return;
+  const d=MOCK?mockWifi():await wfCall('/api/wifi/'+wfCar+(scan?'?scan=1'+(rescan?'&rescan=1':''):''));
+  if(!wfCar)return;
+  if(d.error){$('#wfi').textContent='이 차에 연결되어 있지 않습니다 ('+d.error+')';return}
+  const c=d.current||{};
+  $('#wfi').textContent=c.ssid?(c.ssid+' · 신호 '+c.signal+'% · IP '+(c.ip||'-')+' · '+(c.rate||'')):'어떤 Wi-Fi에도 연결돼 있지 않습니다';
+  const p=$('#wfpend');
+  if(d.pending){p.style.display='block';p.textContent='';p.append('"'+d.pending.target+'"에 연결됨. 이 창이 보이면 ');
+    p.append(wfB('확인',async()=>{const r=await wfCall('/api/wifi/'+wfCar+'/confirm','POST',{});$('#wfmsg').textContent=r.text||'';wfLoad(false)}));
+    p.append(' — '+Math.ceil(d.pending.left)+'초 안에 확인하지 않으면 "'+d.pending.previous+'"로 돌아갑니다.')}
+  else p.style.display='none';
+  const L=$('#wfl');L.textContent='';
+  wfEl(L,'저장된 네트워크',null,[]);
+  for(const pr of d.profiles||[])wfEl(L,pr.name+(pr.active?'  ● 연결 중':''),(pr.ssid&&pr.ssid!==pr.name?'SSID '+pr.ssid+' · ':'')+'부팅 우선순위 '+pr.priority,
+    [wfB('연결',()=>wfGo({profile:pr.name})),wfB('부팅 때 먼저',async()=>{const r=await wfCall('/api/wifi/'+wfCar+'/prefer','POST',{profile:pr.name});$('#wfmsg').textContent=r.text||'';wfLoad(false)})]);
+  if(d.scan){wfEl(L,'주변 네트워크',null,[]);
+    for(const s of d.scan)wfEl(L,s.ssid+(s.active?'  ● 연결 중':''),'신호 '+s.signal+'% · '+s.security+(s.known?' · 저장됨':''),
+      [wfB(s.known?'연결':'선택',()=>{const k=(d.profiles||[]).find(x=>x.ssid===s.ssid);if(k)wfGo({profile:k.name});else{$('#wfssid').value=s.ssid;$('#wfpw').focus()}})])}
+  if(d.message)$('#wfmsg').textContent=d.message;
+}
+async function wfGo(body){
+  if(!confirm('이 차의 Wi-Fi를 바꿉니다. 바꾼 뒤 "확인"을 누르지 않으면 60초 뒤 자동으로 원래 네트워크로 돌아갑니다. 계속할까요?'))return;
+  const r=MOCK?{text:'(미리보기) 연결 요청'}:await wfCall('/api/wifi/'+wfCar+'/connect','POST',body);
+  $('#wfmsg').textContent=r.text||'';setTimeout(()=>wfLoad(false),3000)}
+function wfOpen(id){wfCar=id;$('#wft').textContent=(cards[id]?cards[id].el.querySelector('.nm').textContent:id)+' · Wi-Fi';$('#wfm').style.display='flex';
+  $('#wfmsg').textContent='';$('#wfl').textContent='';$('#wfi').textContent='불러오는 중…';wfLoad(false);clearInterval(wfTimer);wfTimer=setInterval(()=>wfLoad(false),4000)}
+function wfClose(){wfCar=null;clearInterval(wfTimer);$('#wfm').style.display='none'}
+$('#wfclose').onclick=wfClose;$('#wfm').addEventListener('click',e=>{if(e.target.id==='wfm')wfClose()});
+$('#wfscan').onclick=()=>wfLoad(true,true);
+$('#wfgo').onclick=()=>{const s=$('#wfssid').value.trim();if(s)wfGo({ssid:s,password:$('#wfpw').value})};
+function mockWifi(){return{current:{ssid:'PiCar',signal:72,ip:'192.168.137.108',rate:'135 Mbit/s'},profiles:[{name:'HomeAP',ssid:'HomeAP',priority:100,active:false},{name:'netplan-wlan0-PiCar',ssid:'PiCar',priority:70,active:true}],
+  scan:[{ssid:'PiCar',signal:72,security:'WPA2',active:true,known:true},{ssid:'Expo-5G',signal:58,security:'WPA2',active:false,known:false}],pending:null,message:''}}
+/* ---- controls ---- */
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2500)}
+function setView(v){view=v;$('#bview').textContent='영상: '+(v==='color'?'컬러':'분석');for(const id in cards)cards[id].src=''}
+$('#bview').onclick=()=>setView(view==='color'?'gray':'color');
+$('#bfull').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+let stopArm=0;
+async function stopAll(){
+  if(Date.now()-stopArm>3000){stopArm=Date.now();toast('한 번 더 누르면 모든 차량이 정지합니다');return}
+  stopArm=0;
+  if(MOCK){toast('(미리보기) 전체 정지');return}
+  try{const r=await fetch('/api/stopall',{method:'POST'});toast('정지 명령 전송: '+JSON.stringify(await r.json()))}catch(e){toast('정지 명령 실패')}
+}
+$('#bstop').onclick=stopAll;
+addEventListener('keydown',e=>{
+  if(e.key==='c'||e.key==='C')$('#bview').click();
+  else if(e.key==='f'||e.key==='F')$('#bfull').click();
+  else if(e.key==='s'||e.key==='S')stopAll();
+  else if(e.key==='Escape'){if(wfCar)wfClose();else{focusId=null;applyFocus()}}
+});
+let idleT;function wake(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),6000)}
+addEventListener('mousemove',wake);wake();
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false})},500);
+setView(view);
+setInterval(tick,MOCK?150:350);tick();
+</script>
+</body>
+</html>

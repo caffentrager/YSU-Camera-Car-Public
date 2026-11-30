@@ -1,0 +1,14 @@
+__pycache__/
+.claude/
+params.json
+dataset/
+models/
+sign_params.json
+hw.json
+tag_params.json
+
+webcam3d/settings.json
+dist/
+av-brain/model-tools/models/
+*.onnx
+*.pt

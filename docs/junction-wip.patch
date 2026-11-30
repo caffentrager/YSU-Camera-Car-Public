@@ -1,0 +1,473 @@
+diff --git a/signs.py b/signs.py
+index c58c8f1..858878e 100644
+--- a/signs.py
++++ b/signs.py
+@@ -38,7 +38,15 @@ DEFAULTS = dict(
+     STOP_COOLDOWN_S=4.0,    # no new stop for this long after one
+     SLOW_SCALE=0.5,
+     SLOW_HOLD_S=1.0,        # keep slowing this long after the last confirmed sighting
++    # junction direction: which direction a sign means. 0 = ignore, 1 = left, 2 = straight, 3 = right
++    DIR_YIELD=1,
++    DIR_PEDESTRIAN=2,
++    DIR_NOENTRY=3,
++    DIR_MIN_H=25,           # a direction sign must be at least this tall to count
++    DIR_HOLD_S=10.0,        # a confirmed direction is remembered this long, waiting for the junction
+ )
++# detector class -> parameter that says what it means for a junction
++DIR_CLASSES = {"yield": "DIR_YIELD", "pedestrianCrossing": "DIR_PEDESTRIAN", "doNotEnter": "DIR_NOENTRY"}
+ 
+ Detection = namedtuple("Detection", "name conf x y w h")    # x, y = top-left, source-frame pixels
+ 
+@@ -103,6 +111,10 @@ class SignLogic:
+         self.stop_until = 0.0
+         self.cool_until = 0.0
+         self.slow_until = 0.0
++        self.dir_hits = 0                   # direction signs: consecutive sightings of the same meaning
++        self.dir_last = 0
++        self.dir_pending = None             # -1 left / 0 straight / +1 right, waiting for a junction
++        self.dir_until = 0.0
+ 
+     def set_params(self, d):
+         for k, default in DEFAULTS.items():
+@@ -129,6 +141,26 @@ class SignLogic:
+             if self.hits["slow"] >= p["CONFIRM"]:
+                 self.slow_until = now + p["SLOW_HOLD_S"]
+ 
++            best_val, best_conf = 0, 0.0        # the most confident direction sign in view
++            for d in dets:
++                key = DIR_CLASSES.get(d.name)
++                if key and p[key] and d.h >= p["DIR_MIN_H"] and d.conf > best_conf:
++                    best_val, best_conf = p[key], d.conf
++            self.dir_hits = (self.dir_hits + 1 if best_val == self.dir_last else 1) if best_val else 0
++            self.dir_last = best_val
++            if self.dir_hits >= p["CONFIRM"]:
++                self.dir_pending = best_val - 2
++                self.dir_until = now + p["DIR_HOLD_S"]
++
++    def direction(self, now):
++        """-1 / 0 / +1 (left / straight / right) the last confirmed sign asked for, or None."""
++        with self.lock:
++            return self.dir_pending if now < self.dir_until else None
++
++    def consume_direction(self):
++        with self.lock:
++            self.dir_pending, self.dir_until = None, 0.0
++
+     def command(self, now):
+         with self.lock:
+             return now < self.stop_until, (self.p["SLOW_SCALE"] if now < self.slow_until else 1.0)
+@@ -178,6 +210,12 @@ class SignSystem:
+     def command(self, now):
+         return self.logic.command(now) if self.enabled else (False, 1.0)
+ 
++    def direction(self, now):
++        return self.logic.direction(now) if self.enabled else None
++
++    def consume_direction(self):
++        self.logic.consume_direction()
++
+     # --- worker ---------------------------------------------------------------
+     def _work(self):
+         while self.running:
+@@ -212,6 +250,7 @@ class SignSystem:
+         fresh = self.enabled and now - self.result_t < 1.0
+         return dict(enabled=self.enabled, error=self.error, ms=round(self.ms, 1),
+                     state=self.logic.state(now) if self.enabled else "off",
++                    dir=self.logic.direction(now) if self.enabled else None,
+                     dets=[d._asdict() for d in self.dets] if fresh else [],
+                     params=self.logic.p)
+ 
+diff --git a/test_signs.py b/test_signs.py
+index 46b5adb..1a8fae1 100644
+--- a/test_signs.py
++++ b/test_signs.py
+@@ -85,6 +85,39 @@ def test_params_are_typed_and_unknown_ignored():
+     assert lg.p["SLOW_SCALE"] == 0.3 and "NOPE" not in lg.p
+ 
+ 
++def dsign(name, h=60, conf=0.9):
++    return Detection(name, conf, 100.0, 100.0, h * 0.9, float(h))
++
++
++def test_direction_needs_confirmation_and_is_remembered():
++    lg = SignLogic()
++    t = feed(lg, [dsign("yield")], 0.0, n=2)
++    assert lg.direction(t) is None                      # 2 sightings are not enough
++    t = feed(lg, [dsign("yield")], t, n=1)
++    assert lg.direction(t) == -1                        # yield = left by default
++    t = feed(lg, [], t, n=5)                            # sign left the view: still remembered
++    assert lg.direction(t) == -1
++    assert lg.direction(t + 11.0) is None               # DIR_HOLD_S ran out
++    lg.consume_direction()
++    assert lg.direction(t) is None
++
++
++def test_direction_mapping_and_small_signs():
++    lg = SignLogic({"DIR_NOENTRY": 3, "DIR_PEDESTRIAN": 0})
++    t = feed(lg, [dsign("doNotEnter")], 0.0, n=3)
++    assert lg.direction(t) == 1                         # right
++    lg2 = SignLogic({"DIR_PEDESTRIAN": 0})
++    t = feed(lg2, [dsign("pedestrianCrossing")], 0.0, n=5)
++    assert lg2.direction(t) is None                     # mapped to "ignore"
++    lg3 = SignLogic()
++    t = feed(lg3, [dsign("yield", h=10)], 0.0, n=5)
++    assert lg3.direction(t) is None                     # too small = too far away
++    lg4 = SignLogic()
++    t = feed(lg4, [dsign("yield")], 0.0, n=2)
++    t = feed(lg4, [dsign("doNotEnter")], t, n=2)        # meaning changed mid-way: count restarts
++    assert lg4.direction(t) is None
++
++
+ if __name__ == "__main__":
+     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+     for fn in tests:
+diff --git a/tracer.py b/tracer.py
+index 6d7d5a3..b71df66 100644
+--- a/tracer.py
++++ b/tracer.py
+@@ -56,6 +56,23 @@ EDGE_W = 0.4                            # near-band line this wide (fraction of
+ CORNER_SLOW = 0.5                       # speed *= 1 - CORNER_SLOW*corner  (corner = 0 straight .. 1 sideways line)
+ EDGE_HOLD_S = 0.3                       # the pinned side may not flip within this time
+ _edge = [0, 0.0]                        # [side, hold-until] of the last pinned error
++# --- junction (crossing): a wide line touching both sides of the window, then a sign-chosen turn ---
++JX_ON = False                           # off until ticked on the bench
++JX_DEFAULT = 2                          # direction when no sign was seen: 1 left, 2 straight, 3 right, 4 stop
++JX_COLOR = True                         # a red bar across the track = crossing (colour of the lores stream)
++JX_GEOM = True                          # a line that widens to both sides of the window = crossing
++RED_V = 150                             # red = V (Cr) above this ...
++RED_U = 135                             # ... and U (Cb) below this (neutral white / black sit near 128-136)
++RED_W = 0.35                            # the red bar must cover this fraction of the picture width
++JX_ROW = 0.7                            # ... and counts once its centre is this far down the picture (0 top, 1 bottom)
++JX_STOP_S = 3.0                         # how long "stop" stands still before driving straight on
++JX_CROSS_W = 0.75                       # near-band line this wide (fraction of the window) and touching both sides = crossing
++JX_SPEED = 0.3                          # forward speed while driving into / across the crossing
++JX_FWD_S = 0.4                          # drive straight this long after the crossing is seen, then turn
++JX_STRAIGHT_S = 0.8                     # time to drive straight across when the answer is "straight"
++JX_TURN_S = 1.2                         # longest pivot (it ends earlier once the new line is centred)
++JX_SPIN = 0.5                           # pivot speed
++JX_COOLDOWN_S = 1.5                     # ignore crossings this long after one finished
+ D_FILTER_S = 0.06                       # time constant of the derivative low-pass
+ LOST_SPIN = 0.5                         # pivot speed when the line is lost
+ BALANCE = 0.0                           # wheel balance: + speeds up the right wheel, - the left one
+@@ -244,16 +261,36 @@ def band_extent(binary, y0, y1):
+     return (int(cols[0]), int(cols[-1])) if cols.size else None
+ 
+ 
+-def find_line(gray):
++def find_red(uv):
++    """Red marker bar: (mask at picture size, width fraction, centre row fraction)."""
++    u, v = uv
++    m = ((v > RED_V) & (u < RED_U)).astype(np.uint8) * 255
++    m = cv2.resize(m, (W, H), interpolation=cv2.INTER_NEAREST)
++    band = cv2.dilate(m, np.ones((9, 1), np.uint8))             # a tilted bar still counts as one row band
++    rows = (band > 0).sum(axis=1)
++    widest = int(rows.max())
++    if widest == 0:
++        return m, 0.0, 0.0
++    centre = float(np.flatnonzero(rows >= 0.9 * widest).mean())
++    return m, widest / W, centre / H
++
++
++def find_line(gray, uv=None):
+     """Return (error in [-1, 1] or None, binary ROI, near, far, info). + means line is to the right.
++    uv = the (U, V) planes of the same frame: with JX_COLOR a red bar is found and kept out of the line.
+ 
+     info = dict(corner=0..1, edge=-1/0/1): corner says how sideways the line lies (slow down for it);
+     edge != 0 means the line runs off the picture on that side, so err is pinned to +-1."""
+     ry0, ry1, rx0, rx1 = roi_rect()
+     roi = cv2.GaussianBlur(gray[ry0:ry1, rx0:rx1], (5, 5), 0)
+     if int(roi.max()) - int(roi.min()) < MIN_CONTRAST:
+-        return None, np.zeros_like(roi), None, None, dict(corner=0.0, edge=0)
++        return None, np.zeros_like(roi), None, None, dict(corner=0.0, edge=0, cross=False, red=None, red_mask=None)
+     _, binary = cv2.threshold(roi, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
++    red_mask, red_w, red_row = None, 0.0, 0.0
++    if uv is not None and JX_COLOR:
++        red_mask, red_w, red_row = find_red(uv)
++        keep_out = cv2.dilate(red_mask[ry0:ry1, rx0:rx1], np.ones((5, 5), np.uint8))
++        binary[keep_out > 0] = 0                                # red ink is dark in grey: it is not the line
+     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+     binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, k)
+     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, k)
+@@ -271,7 +308,10 @@ def find_line(gray):
+     else:
+         err = NEAR_W * near + FAR_W * far
+ 
+-    info = dict(corner=0.0, edge=0)
++    info = dict(corner=0.0, edge=0, cross=False, red=None, red_mask=red_mask)
++    if red_mask is not None:
++        info["red"] = (red_w, red_row)
++    geom = False
+     if err is not None:
+         # only the near band counts: a sideways line far ahead must not start the turn early
+         # (that is exactly how a corner gets cut); it counts once the corner is at the car
+@@ -281,6 +321,7 @@ def find_line(gray):
+             frac = (ext[1] - ext[0] + 1) / bw
+             info["corner"] = min(1.0, max(0.0, (frac - 0.25) / 0.5))
+             hit_l, hit_r = ext[0] <= 1, ext[1] >= bw - 2
++            geom = bool(frac >= JX_CROSS_W and hit_l and hit_r)
+             want = 0
+             if frac >= EDGE_W and hit_l != hit_r:       # wide and leaving the picture on one side
+                 want = 1 if hit_r else -1
+@@ -297,9 +338,68 @@ def find_line(gray):
+                 info["edge"] = want
+         if near is not None and far is not None:
+             info["corner"] = max(info["corner"], min(1.0, abs(far - near) / 0.6))
++    red_hit = bool(red_mask is not None and red_w >= RED_W and red_row >= JX_ROW)
++    info["cross"] = bool((JX_GEOM and geom) or (JX_COLOR and red_hit))
+     return err, binary, near, far, info
+ 
+ 
++class Junction:
++    """Drives the car through a crossing. idle -> go (straight for JX_FWD_S) -> turn (pivot) -> cooldown.
++
++    The direction comes from the last direction sign the sign module confirmed; none seen = JX_DEFAULT.
++    update() returns (left, right) while it is in charge of the wheels, else None."""
++
++    NAMES = {-1: "LEFT", 0: "STRAIGHT", 1: "RIGHT", 2: "STOP"}     # 2 = stand still first
++
++    def __init__(self):
++        self.state, self.dir, self.t0, self.cool = "idle", 0, 0.0, 0.0
++
++    def label(self):
++        if self.state == "idle":
++            return "idle"
++        return "STOP" if self.state == "stop" else f"{self.state} {self.NAMES[self.dir]}"
++
++    def start(self, direction, now):
++        self.dir, self.t0 = int(direction), now
++        self.state = "stop" if self.dir == 2 else "go"
++
++    def _finish(self, now):
++        self.state, self.cool = "idle", now + JX_COOLDOWN_S
++        return None
++
++    def update(self, info, err, now, signs=None):
++        if not JX_ON:
++            self.state = "idle"
++            return None
++        if self.state == "idle":
++            if not (info["cross"] and now >= self.cool):
++                return None
++            d = signs.direction(now) if signs else None
++            if d is None:
++                d = JX_DEFAULT - 2
++            if signs:
++                signs.consume_direction()
++            self.start(d, now)
++        t = now - self.t0
++        if self.state == "stop":
++            if t < JX_STOP_S:
++                return (0.0, 0.0)
++            self.state, self.dir, self.t0, t = "go", 0, now, 0.0     # then straight on, off the crossing
++        if self.state == "go":
++            if self.dir == 0:
++                return (JX_SPEED, JX_SPEED) if t < JX_STRAIGHT_S else self._finish(now)
++            if t < JX_FWD_S:
++                return (JX_SPEED, JX_SPEED)
++            self.state, self.t0, t = "turn", now, 0.0
++        if self.state == "turn":
++            centred = err is not None and abs(err) < 0.3 and not info["cross"] and info["corner"] < 0.3
++            if t >= JX_TURN_S or (t >= 0.5 * JX_TURN_S and centred):
++                return self._finish(now)
++            return (JX_SPIN * self.dir, -JX_SPIN * self.dir)     # right = +1: left wheel forward, right back
++        self.state = "idle"
++        return None
++
++
+ def control_step(err, last_err, pid, dt, speed_scale=1.0, corner=0.0):
+     """One control tick -> (left, right, last_err). err None means line lost.
+ 
+@@ -318,7 +418,9 @@ def control_step(err, last_err, pid, dt, speed_scale=1.0, corner=0.0):
+ TUNABLE = ["KP", "KI", "KD", "BASE_SPEED", "SLOW_ON_ERROR", "LOST_SPIN",
+            "NEAR_W", "MIN_AREA", "MIN_CONTRAST", "EXPOSURE_US", "GAIN",
+            "BALANCE", "LEFT_INVERT", "RIGHT_INVERT", "VFLIP", "HFLIP",
+-           "ROI_TOP", "ROI_BOTTOM", "ROI_LEFT", "ROI_RIGHT", "EDGE_W", "CORNER_SLOW"]
++           "ROI_TOP", "ROI_BOTTOM", "ROI_LEFT", "ROI_RIGHT", "EDGE_W", "CORNER_SLOW",
++           "JX_ON", "JX_DEFAULT", "JX_COLOR", "JX_GEOM", "RED_V", "RED_U", "RED_W", "JX_ROW", "JX_STOP_S", "JX_CROSS_W", "JX_SPEED", "JX_FWD_S", "JX_STRAIGHT_S", "JX_TURN_S",
++           "JX_SPIN", "JX_COOLDOWN_S"]
+ PARAMS_FILE = Path(__file__).with_name("params.json")
+ 
+ 
+@@ -377,6 +479,12 @@ def grab_gray(cam):
+     return cam.capture_array("lores")[:H]  # Y plane of YUV420
+ 
+ 
++def grab_lores(cam):
++    """(gray, (U, V)) of one lores frame: planar YUV420, so the colour planes come for free (half size)."""
++    yuv = cam.capture_array("lores")
++    return yuv[:H], (yuv[H:H + H // 4].reshape(H // 2, W // 2), yuv[H + H // 4:H + H // 2].reshape(H // 2, W // 2))
++
++
+ def grab_main(cam):
+     """Raw YUV420 array of the full-size main stream (convert with cv2.COLOR_YUV2BGR_I420)."""
+     return cam.capture_array("main")
+@@ -410,6 +518,7 @@ def run(dry_run, debug_path, use_signs=False):
+         signs = SignSystem()
+         signs.set_enabled(True)
+     pid = PID(KP, KI, KD)
++    jx = Junction()
+     running = True
+ 
+     def stop(*_):
+@@ -423,16 +532,20 @@ def run(dry_run, debug_path, use_signs=False):
+     n, fps_t, last_dbg = 0, prev_t, 0.0
+     try:
+         while running:
+-            gray = grab_gray(cam)
++            gray, uv = grab_lores(cam)
+             now = time.monotonic()
+             dt, prev_t = now - prev_t, now
+ 
+-            err, binary, _, _, info = find_line(gray)
++            err, binary, _, _, info = find_line(gray, uv)
+             stop_now, speed_scale = False, 1.0
+             if signs:
+                 signs.tick(lambda: grab_main(cam))
+                 stop_now, speed_scale = signs.command(now)
+             left, right, last_err = control_step(err, last_err, pid, dt, speed_scale, info["corner"])
++            jx_cmd = jx.update(info, err, now, signs)
++            if jx_cmd:
++                left, right = jx_cmd
++                pid.prev = None
+             if stop_now:
+                 left = right = 0.0
+ 
+diff --git a/tracer_web.py b/tracer_web.py
+index ab88bd3..e98f571 100644
+--- a/tracer_web.py
++++ b/tracer_web.py
+@@ -42,6 +42,7 @@ class Bench:
+         self.armed = False
+         self.last_heartbeat = 0.0
+         self.manual = (0.0, 0.0, 0.0)       # left, right, until (monotonic)
++        self.jx = T.Junction()              # crossing handler, see tracer.Junction
+         self.save_lock = threading.Lock()
+         self.save_timer = None
+         self.saved_at = None
+@@ -155,19 +156,27 @@ class Bench:
+                 if self.exposure_dirty:
+                     self.exposure_dirty = False
+                     self.cam.set_controls({"ExposureTime": T.EXPOSURE_US, "AnalogueGain": T.GAIN})
+-                gray = T.grab_gray(self.cam)
++                gray, uv = T.grab_lores(self.cam)
+                 req, self.snap_req = self.snap_req, None
+                 if req:
+                     self.save_snap(req)
+                 now = time.monotonic()
+                 dt, prev_t = now - prev_t, now
+ 
+-                err, binary, near, far, info = T.find_line(gray)
++                err, binary, near, far, info = T.find_line(gray, uv)
+                 stop_now, speed_scale = False, 1.0
+                 if self.signs:
+                     self.signs.tick(lambda: T.grab_main(self.cam))
+                     stop_now, speed_scale = self.signs.command(now)
+                 left, right, last_err = T.control_step(err, last_err, pid, dt, speed_scale, info["corner"])
++                if self.armed:
++                    jx_cmd = self.jx.update(info, err, now, self.signs)
++                    if jx_cmd:
++                        left, right = jx_cmd
++                        pid.prev = None
++                else:
++                    self.jx.state = "idle"
++                info["jx"] = self.jx.label()
+                 if stop_now:
+                     left = right = 0.0
+ 
+@@ -189,7 +198,8 @@ class Bench:
+                                    armed=self.armed, lost=err is None,
+                                    drive_ok=self.drive is not None, drive_error=self.drive_error,
+                                    params=T.get_params(), signs=sg, signs_error=self.signs_error,
+-                                   saved_at=self.saved_at, save_error=self.save_error)
++                                   saved_at=self.saved_at, save_error=self.save_error,
++                                   cross=info["cross"], jx=self.jx.label())
+ 
+                 if self.viewers:
+                     jpg = cv2.imencode(".jpg", compose(gray, binary, err, near, far, left, right,
+@@ -225,6 +235,12 @@ def compose(gray, binary, err, near, far, left, right, armed, fps, sg=None, info
+     red = cv2.bitwise_and(red, red, mask=mask)
+     vis[y0:y1, x0:x1] = cv2.addWeighted(vis[y0:y1, x0:x1], 1.0, red, 0.55, 0)
+ 
++    if info and info.get("red_mask") is not None:
++        rm = cv2.resize(info["red_mask"], (T.W * s, T.H * s), interpolation=cv2.INTER_NEAREST)
++        vis[rm > 0] = (0.4 * vis[rm > 0] + 0.6 * np.array((255, 0, 255))).astype(np.uint8)    # magenta = seen as red
++        row = int(T.JX_ROW * T.H * s)
++        cv2.line(vis, (0, row), (T.W * s, row), (255, 0, 255), 1, cv2.LINE_AA)
++        put(vis, "STOP ROW", (T.W * s - 96, row - 4), (255, 0, 255), 0.45)
+     cx = T.W * s // 2
+     mid = y0 + roi_h // 2
+     cv2.rectangle(vis, (x0, y0), (x1 - 1, y1 - 1), (255, 255, 0), 2)
+@@ -268,6 +284,10 @@ def compose(gray, binary, err, near, far, left, right, armed, fps, sg=None, info
+     if info and err is not None:
+         edge = {1: "  EDGE >>", -1: "  << EDGE"}.get(info["edge"], "")
+         put(vis, f"corner {info['corner']:.2f}{edge}", (96, 92), (0, 165, 255) if info["corner"] > 0.05 else (160, 160, 160), 0.55)
++        if info.get("red"):
++            put(vis, f"red {info['red'][0]:.2f} @ {info['red'][1]:.2f}", (96, 140), (255, 0, 255), 0.5)
++        if info.get("cross") or info.get("jx", "idle") != "idle":
++            put(vis, f"CROSS  {info.get('jx', '')}", (96, 116), (0, 255, 255), 0.65, 2)
+     if armed:
+         cv2.rectangle(vis, (0, 0), (T.W * s - 1, T.H * s - 1), (0, 0, 255), 4)
+         put(vis, "ARMED", (96, 44), (0, 0, 255), 0.7, 2)
+@@ -353,6 +373,11 @@ class Handler(BaseHTTPRequestHandler):
+         elif p == "/api/motor":
+             ok = bench.pulse(body.get("side"), float(body.get("speed", 0.6)), int(body.get("ms", 1000)))
+             self.reply(200 if ok else 409, {"ok": ok})
++        elif p == "/api/jx":                # test: start a crossing manoeuvre now (-1 left, 0 straight, 1 right)
++            ok = bench.armed and T.JX_ON
++            if ok:
++                bench.jx.start(max(-1, min(2, int(body.get("dir", 0)))), time.monotonic())
++            self.reply(200 if ok else 409, {"ok": ok, "error": None if ok else "ARM 하고 교차로를 켜야 합니다"})
+         elif p == "/api/drive":
+             ok = bench.drive_cmd(float(body.get("left", 0)), float(body.get("right", 0)), int(body.get("ms", 300)))
+             self.reply(200 if ok else 409, {"ok": ok})
+@@ -431,6 +456,14 @@ button.on{background:#1e5a34;border-color:var(--ok);color:#fff}
+ <div class="row"><button id="arm">ARM (주행 시작)</button><button id="stop">STOP (Space)</button></div>
+ <p class="dim" style="margin:8px 0 0">ARM 상태는 이 페이지가 열려 있고 보이는 동안만 유지됩니다. 탭을 닫거나 숨기면 1초 안에 정지합니다.
+ ARM 전에는 바퀴 명령이 영상의 L/R 막대로만 표시됩니다.</p></div>
++<div class="card"><h2>교차로 (표지판으로 방향 결정)</h2>
++<label class="row"><input type="checkbox" id="jx-on"> 사용: 교차로를 만나면 표지판이 정한 방향(없으면 아래 기본값)으로 갑니다</label>
++<label class="row dim" style="margin-top:4px"><input type="checkbox" id="jx-color"> 빨간 가로선 = 교차로 (영상의 분홍 줄에 닿으면 시작)</label>
++<label class="row dim"><input type="checkbox" id="jx-geom"> 선이 화면 양쪽 끝에 닿게 넓어지면 = 교차로</label>
++<p id="jx-msg" class="dim" style="margin:8px 0">상태: -</p>
++<div id="jx-map"></div><div id="jx-params"></div>
++<div class="row" style="margin-top:8px"><button id="jx-l">왼쪽 시험</button><button id="jx-s">직진 시험</button><button id="jx-r">오른쪽 시험</button><button id="jx-x">정지 시험</button></div>
++<p id="jx-test" class="dim" style="margin:8px 0 0">시험 버튼은 ARM 중에만 동작하고, 지금 바로 그 동작을 시작합니다(바퀴를 띄워 두세요). 표지판은 교차로 앞에서 한 번 인식되면 10초(DIR_HOLD_S) 동안 기억됩니다. 정지·속도제한 표지판은 그대로입니다.</p></div>
+ <div class="card"><h2>수동 조종 (ARM 해제 상태)</h2>
+ <div id="pad" style="display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin:4px 0 10px">
+ <span></span><button data-k="w">▲</button><span></span>
+@@ -492,6 +525,26 @@ addEventListener('keyup',e=>{const k=KMAP[e.key.toLowerCase()];if(!k)return;
+  if(!Object.values(MK).some(Boolean)&&mdTimer)mdStop()});
+ addEventListener('blur',()=>{if(mdTimer)mdStop()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mdTimer)mdStop()});
++/* junction card */
++const DIRN=['무시','좌회전','직진','우회전','정지'];
++const JXS={RED_V:[100,200,1],RED_U:[90,170,1],RED_W:[.1,1,.05],JX_ROW:[.2,.98,.02],JX_STOP_S:[.5,30,.5],JX_CROSS_W:[.4,1,.05],JX_SPEED:[.2,1,.05],JX_FWD_S:[0,2,.05],JX_STRAIGHT_S:[.2,3,.05],JX_TURN_S:[.2,3,.05],JX_SPIN:[.2,1,.05],JX_COOLDOWN_S:[.5,6,.1]};
++const JXMAP=[['DIR_YIELD','양보 표지판 =','/api/signs/params',0],['DIR_PEDESTRIAN','횡단보도 표지판 =','/api/signs/params',0],
++ ['DIR_NOENTRY','진입금지 표지판 =','/api/signs/params',0],['JX_DEFAULT','표지판이 없으면 =','/api/params',1]];
++let jxBuilt=false;
++function dirSelect(host,key,label,url,val,skipIgnore){const l=document.createElement('label');l.className='row';l.style.margin='6px 0';
++ l.innerHTML=`<span style="min-width:150px">${label}</span><select>${DIRN.map((n,i)=>skipIgnore&&i===0?'':`<option value=${i} ${i===val?'selected':''}>${n}</option>`).join('')}</select>`;
++ l.querySelector('select').onchange=e=>post(url,{[key]:+e.target.value});host.append(l)}
++function jxBuild(p,sp){if(jxBuilt)return;
++ for(const [k,lb,url,sk] of JXMAP){const v=url==='/api/params'?p[k]:(sp&&sp[k]);if(v===undefined)continue;dirSelect($('jx-map'),k,lb,url,v,sk)}
++ sliders($('jx-params'),JXS,p,'/api/params');jxBuilt=true}
++$('jx-on').onchange=e=>post('/api/params',{JX_ON:e.target.checked});
++$('jx-color').onchange=e=>post('/api/params',{JX_COLOR:e.target.checked});
++$('jx-geom').onchange=e=>post('/api/params',{JX_GEOM:e.target.checked});
++for(const [id,d] of [['jx-l',-1],['jx-s',0],['jx-r',1],['jx-x',2]])$(id).onclick=async()=>{const r=await post('/api/jx',{dir:d});$('jx-test').textContent=r.ok?'시작했습니다':(r.j.error||'실패')};
++function jxView(s){$('jx-on').checked=!!s.params.JX_ON;$('jx-color').checked=!!s.params.JX_COLOR;$('jx-geom').checked=!!s.params.JX_GEOM;
++ const pend=s.signs&&s.signs.dir!=null?{'-1':'좌회전','0':'직진','1':'우회전','2':'정지'}[s.signs.dir]:'없음';
++ $('jx-msg').textContent=`상태 ${s.jx} · 교차로 감지 ${s.cross?'예':'아니오'} · 기억한 표지판 방향 ${pend}`;
++ jxBuild(s.params,s.signs&&s.signs.params)}
+ const LB=[['stop','1','정지'],['slow','2','감속'],['background','3','배경']];let burst=null,busy=false;
+ function counts(c){for(const [l] of LB)$('c-'+l).textContent=c[l]}
+ function stopBurst(){if(burst){clearInterval(burst.id);$('b-'+burst.l).classList.remove('on');burst=null}}
+@@ -560,7 +613,7 @@ setInterval(async()=>{try{const s=await (await fetch('/api/state')).json();if(!s
+  for(const k in ROI)if(s.params[k]!==undefined&&!drag)ROI[k]=s.params[k];
+  if(s.save_error)$('savemsg').textContent='저장 실패: '+s.save_error;
+  else if(s.saved_at)$('savemsg').textContent='자동 저장됨 '+new Date(s.saved_at*1000).toLocaleTimeString();
+- signsView(s);if(!built)build(s.params)}catch(e){$('st').textContent='연결 끊김';armed=false}},300);
++ signsView(s);jxView(s);if(!built)build(s.params)}catch(e){$('st').textContent='연결 끊김';armed=false}},300);
+ </script></body></html>"""
+ 
+ 
