@@ -1,15 +1,15 @@
 # 첫 주 체크리스트
 
-[← 인수인계](README.md)
+[← 시작하기](README.md)
 
 하루 2~3시간 기준. 순서대로 하면 금요일에는 차를 직접 한 바퀴 돌려 보고 주행 기록을 남길 수 있다. 막히면 [문제 해결](../wiki/Troubleshooting.md)을 먼저 본다.
 
 ## 1일차: 읽기와 안전
 
-- [ ] [인수인계 안내](README.md), [안전 수칙](../wiki/Safety.md), [프로젝트 개요](../wiki/Overview.md)
+- [ ] [시작하기](README.md), [안전 수칙](../wiki/Safety.md), [프로젝트 개요](../wiki/Overview.md)
 - [ ] [하드웨어와 배선](../wiki/Hardware.md)의 **L298N ↔ Pi 핀 표**와 **전원 구성 그림**을 실물 차량과 대조해 본다(전원은 끈 상태로)
 - [ ] [용어집](../wiki/Glossary.md)에서 ARM, err, ROI, throttled만이라도 익힌다
-- [ ] 비밀 정보(계정, `PiCar` 비밀번호, Tailscale)를 받을 사람을 정한다([인수인계](README.md#비밀-정보는-따로-받는다))
+- [ ] 비밀 정보(계정, `PiCar` 비밀번호, Tailscale)를 받을 사람을 정한다([시작하기](README.md#비밀-정보는-따로-받는다))
 
 ## 2일차: PC에서 전부 돌려 보기
 
@@ -67,6 +67,6 @@ pip install opencv-python numpy
 - [ ] 밝은 곳, 떨어질 곳 없는 바닥에 코스를 만든다(무광 바닥, 선 폭 2~3cm)
 - [ ] [튜닝 가이드](../wiki/Tuning.md)의 순서대로: 카메라 노출 → 검색 영역 → `BASE_SPEED` 0.3, `KD=0`에서 `KP`만
 - [ ] 한 손은 스페이스바 위에. 주행 중에는 벤치 탭을 열어 두는 것이 ARM 유지 조건이다(car1~3은 영상을 봐도 제어 60fps 유지)
-- [ ] 주행 기록을 남긴다: `/api/state`를 초당 수십 번 읽어 CSV로 저장하는 스크립트(첫 과제로 좋다, [next-year.md](next-year.md)). 예시와 분석 코드는 [docs/data](../data/README.md)
+- [ ] 주행 기록을 남긴다: `/api/state`를 초당 수십 번 읽어 CSV로 저장하는 스크립트(첫 과제로 좋다, [next-steps.md](next-steps.md)). 예시와 분석 코드는 [docs/data](../data/README.md)
 - [ ] 끌 때는 `ssh carN sudo poweroff` 후 LED가 꺼지면 전원을 뺀다
 - [ ] 오늘 바꾼 값과 결과를 팀 기록에 남긴다(파라미터는 `GET /api/state`의 `params`)

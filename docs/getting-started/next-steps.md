@@ -1,6 +1,6 @@
-# 내년 과제 후보
+# 다음 과제 후보
 
-[← 인수인계](README.md) · 전체 목록: [로드맵](../wiki/Roadmap.md) · 알고리즘 후보 비교: [tracking-improvements.md](../tracking-improvements.md)
+[← 시작하기](README.md) · 전체 목록: [로드맵](../wiki/Roadmap.md) · 알고리즘 후보 비교: [tracking-improvements.md](../tracking-improvements.md)
 
 난이도: ★ 며칠 / ★★ 1~2주 / ★★★ 한 달 이상. "먼저"에 있는 것은 다른 과제의 전제라서 순서를 지키는 게 좋다.
 

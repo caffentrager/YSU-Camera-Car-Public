@@ -1,7 +1,7 @@
 **[위키 홈](Home.md)**
 
 **시작**
-- [인수인계 (내년 팀)](../handover/README.md)
+- [시작하기](../getting-started/README.md)
 - [프로젝트 개요](Overview.md)
 - [안전 수칙](Safety.md)
 - [문제 해결](Troubleshooting.md)

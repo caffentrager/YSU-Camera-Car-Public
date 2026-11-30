@@ -69,4 +69,4 @@
 - 시연장 PC 구성 지침([venue-pc-setup.md](../venue-pc-setup.md)).
 
 ## 2026-11-30
-- 후배용 공개 저장소로 정리(비밀 정보 제거, [인수인계](../handover/README.md) 추가).
+- 공개 저장소로 정리(비밀 정보 제거, [시작하기](../getting-started/README.md) 추가).

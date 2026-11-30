@@ -1,6 +1,6 @@
 # 우리가 배운 것
 
-[← 인수인계](README.md) · 자세한 사례: [문제 해결](../wiki/Troubleshooting.md), [결정 기록](../wiki/Decisions.md), [타임라인](../wiki/Timeline.md)
+[← 시작하기](README.md) · 자세한 사례: [문제 해결](../wiki/Troubleshooting.md), [결정 기록](../wiki/Decisions.md), [타임라인](../wiki/Timeline.md)
 
 시간을 가장 많이 잃은 순서로 적었다. 같은 실수를 반복하지 않기 위한 규칙이다.
 

@@ -1,9 +1,9 @@
-# YSU Camera Car — 카메라 라인 트레이서 (후배용 공개본)
+# YSU Camera Car — 카메라 라인 트레이서
 
 Raspberry Pi 4 + CSI 카메라로 **바닥의 선을 따라가는 2륜 자율주행 차량**을 만든 2026년 가을 프로젝트의 코드와 기록입니다.
 PID 라인 추적, YOLO 표지판 인식, 교차로, AprilTag 명령·앞차 거리 측정, 천장 카메라 + 3D 관제 화면까지 다룹니다.
 
-> **처음이면 [인수인계 안내(docs/handover)](docs/handover/README.md)부터 읽으세요.** 첫 주에 할 일, 물려받는 차량 상태, 내년 과제 후보, 우리가 실수하며 배운 것이 정리돼 있습니다.
+**📖 문서: [위키 홈](docs/wiki/Home.md)** · 처음 해 보면 [시작하기](docs/getting-started/README.md)(첫 주 체크리스트, 교훈, 다음 과제)
 
 ## 무엇이 되고, 무엇이 아직인가
 
@@ -26,7 +26,7 @@ PID 라인 추적, YOLO 표지판 인식, 교차로, AprilTag 명령·앞차 거
 | 웹캠 하나로 태그 6자유도 → 브라우저 3D (`webcam3d`) | ✅ PC에서 동작 | [webcam3d](webcam3d/README.md) |
 | ESP32-CAM 이식 (C++ 트래커) | 🧪 PC 골든 테스트, 보드 실측 ❓ | [esp32](esp32/README.md) |
 
-**솔직한 현재 위치:** car1~3의 선 추적 실주행은 아직 검증되지 않았습니다. 내년에 가장 먼저 할 일이 "실제로 달려서 측정하기"입니다([로드맵](docs/wiki/Roadmap.md)).
+**솔직한 현재 위치:** car1~3의 선 추적 실주행은 아직 검증되지 않았습니다. 가장 먼저 할 일이 "실제로 달려서 측정하기"입니다([로드맵](docs/wiki/Roadmap.md)).
 
 ## 폴더 지도
 
@@ -42,8 +42,8 @@ webcam3d/     USB 웹캠 → 태그 3D (PC 단독 프로그램)
 esp32/        ESP32-CAM용 C++ 라인 트래커 (PlatformIO)
 covolt/       COVOLT 차량 보드(I2C) 드라이버 조사
 docs/
-  handover/     ★ 후배용 인수인계 (여기부터)
-  wiki/         주제별 위키 (하드웨어, 튜닝, 문제 해결, 결정 기록 …)
+  wiki/         ★ 주제별 위키 (하드웨어, 튜닝, 문제 해결, 결정 기록 …) — Home.md부터
+  getting-started/  시작하기: 첫 주 체크리스트, 교훈, 다음 과제
   car-setup/    새 차량 네트워크 세팅 프롬프트
   data/         실제 주행 기록 CSV 예시
 run_*.bat     PC 데모 실행 파일 (Windows)
@@ -61,7 +61,7 @@ run_demo.bat                       # 가상 차 3대 + 천장 카메라 → http
 run_webcam3d_demo.bat              # 가상 태그 3D → http://localhost:9100
 ```
 
-전체 테스트 목록과 기대 결과는 [첫 주 체크리스트](docs/handover/first-week.md#2일차-pc에서-전부-돌려-보기)에 있습니다.
+전체 테스트 목록과 기대 결과는 [첫 주 체크리스트](docs/getting-started/first-week.md#2일차-pc에서-전부-돌려-보기)에 있습니다.
 
 ## 차량에서 쓰기
 

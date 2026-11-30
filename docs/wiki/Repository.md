@@ -2,7 +2,7 @@
 
 [← 위키 홈](Home.md) · 관련: [운영과 배포](Operations.md)
 
-이 저장소는 원래 개발 저장소(비공개)를 2026-11-30에 **후배용 공개본**으로 옮긴 것이다. 코드는 원래 `main` 그대로이고, 비밀 정보를 지우고 폴더를 정리했다(아래 "공개본에서 바뀐 것").
+이 저장소는 원래 개발 저장소(비공개)를 2026-11-30에 **공개본**으로 옮긴 것이다. 코드는 원래 `main` 그대로이고, 비밀 정보를 지우고 폴더를 정리했다(아래 "공개본에서 바뀐 것").
 
 ```
 ├─ av-brain/              0호기 코드 (차량에서는 ~/ 에 둔다)
@@ -32,7 +32,7 @@
 ├─ install_all.sh         전시 PC: 모든 차 세팅 → 대조 → 대시보드
 ├─ run_*.bat              Windows 데모 실행 파일
 └─ docs/
-    ├─ handover/            후배용 인수인계 (시작점)
+    ├─ getting-started/     시작하기 (첫 주 체크리스트, 교훈, 다음 과제)
     ├─ wiki/                이 위키
     ├─ car-setup/           새 차량 Wi-Fi·Tailscale 세팅 프롬프트(에이전트용)
     ├─ data/                실제 주행 기록 CSV 예시
@@ -48,7 +48,7 @@
 - **`.gitignore` 대상**: `params.json`, `sign_params.json`, `tag_params.json`, `hw.json`, `models/`, `*.onnx`, `*.pt`, `dataset/`, `webcam3d/settings.json`, `dist/`. 튜닝 값·모델은 **차량에만** 있고 저장소에 없다.
 - **줄바꿈**: `.gitattributes`로 `*.py`, `*.sh`, `*.service`, `*.md` 등을 LF 고정(`*.bat`은 CRLF). Windows에서 파일을 Pi로 직접 복사할 때 CRLF가 섞이면 shebang이 깨진다.
 - **차량별 설정**은 코드에 넣지 않고 차량의 `params.json`으로 둔다(바퀴 반전, `BALANCE`, `VFLIP`/`HFLIP`, 노출, `MIN_DRIVE`, 선 색, 태그 임계). 배선이 다른 차량용으로 `hw.json`(LEFT, RIGHT, EN_CHANNEL, INDICATOR)을 읽는 기능이 `cars/`에 있다.
-- **fork 주의**: `cars/`는 av-brain 코드를 복사해 교차로·표지판을 뺀 것이라, PID/구동/추적 수정은 양쪽에 따로 반영해야 한다. 두 코드를 합칠지는 [내년 과제](../handover/next-year.md) 후보다.
+- **fork 주의**: `cars/`는 av-brain 코드를 복사해 교차로·표지판을 뺀 것이라, PID/구동/추적 수정은 양쪽에 따로 반영해야 한다. 두 코드를 합칠지는 [다음 과제](../getting-started/next-steps.md) 후보다.
 - **비밀 정보 금지**: 이 저장소는 공개다. 비밀번호·인증키·계정은 커밋하지 않는다([안전 수칙](Safety.md#데이터계정)).
 
 ## 공개본에서 바뀐 것
@@ -62,7 +62,7 @@
 | 배포 스크립트의 계정 고정 제거 | `~/.ssh/config`의 `User` 또는 `CAR_USER` 환경 변수 |
 | 테스트·데모 데이터의 개인 Wi-Fi 이름 → `HomeAP`, `MyLab` | 개인 정보 |
 | `av-brain/model-tools/`, `docs/data/`, `covolt/uart_probe.py` 추가 | 원래 저장소 밖(개발 PC)에 있던 도구·데이터 |
-| `docs/handover/` 추가 | 후배용 |
+| `docs/getting-started/` 추가 | 처음 맡는 사람용 안내 |
 
 빠진 것: 원래 저장소의 git 이력(비밀번호가 이력에 남아 있어서), `car3-debug` 브랜치의 실험 코드(주행 로그 `/api/log.csv`, 선 놓친 순간 사진, `LOST_FWD`/`MIN_SPEED`/`WHEEL_DEAD`). `docs/data/`의 주행 기록은 그 실험 코드로 찍은 것이다.
 
