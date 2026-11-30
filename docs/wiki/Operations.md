@@ -1,6 +1,6 @@
 # 운영과 배포
 
-[← 위키 홈](Home.md) · 관련: [새 차량 세팅](New-Car-Setup.md), [웹 벤치](Web-Bench.md), [문제 해결](Troubleshooting.md)
+[← 위키 홈](Home.md) · 관련: [Pi 시스템 설정](Pi-Settings.md), [새 차량 세팅](New-Car-Setup.md), [웹 벤치](Web-Bench.md), [문제 해결](Troubleshooting.md)
 
 ## 접속
 

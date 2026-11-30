@@ -6,6 +6,7 @@
 - [차량 목록](Vehicles.md)
 - [새 차량 세팅](New-Car-Setup.md)
 - [운영과 배포](Operations.md)
+- [Pi 시스템 설정](Pi-Settings.md)
 - [안전 수칙](Safety.md)
 
 **소프트웨어**

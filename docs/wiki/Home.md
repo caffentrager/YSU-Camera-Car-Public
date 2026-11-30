@@ -18,6 +18,7 @@ Raspberry Pi 4 + CSI 카메라로 선을 따라가는 2륜 라인 트레이서. 
 | [차량 목록](Vehicles.md) | av-brain(0호기), car1~3 사양·접속·상태 |
 | [새 차량 세팅](New-Car-Setup.md) | SD카드부터 배선 확인까지 |
 | [운영과 배포](Operations.md) | 접속, 서비스, 배포, 자주 쓰는 명령, API |
+| [Pi 시스템 설정](Pi-Settings.md) | 계정·비밀번호 없는 sudo, SSH, Wi-Fi 프로필, Tailscale, config.txt, 권한, 포트 |
 | [안전 수칙](Safety.md) | 배선·전원·주행·데이터 |
 
 ## 소프트웨어

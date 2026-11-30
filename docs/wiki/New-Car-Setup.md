@@ -1,6 +1,6 @@
 # 새 차량 세팅
 
-[← 위키 홈](Home.md) · 관련: [하드웨어](Hardware.md), [운영과 배포](Operations.md), [안전 수칙](Safety.md)
+[← 위키 홈](Home.md) · 관련: [Pi 시스템 설정](Pi-Settings.md), [하드웨어](Hardware.md), [운영과 배포](Operations.md), [안전 수칙](Safety.md)
 
 car1~3을 만든 과정에서 정리한 순서. car4 등을 추가할 때 그대로 따른다.
 
@@ -53,7 +53,7 @@ bash cars/deploy.sh carN -r    # 코드만: md5 비교 후 ~/cars/에 복사, -r
 ## 6. 배선 확인 (전원 모두 분리 후)
 
 1. ENA/ENB **점퍼 제거**, ENA→핀 32, ENB→핀 33, IN1~IN4→핀 11/13/15/16, GND→핀 14.
-2. Pi 전원은 별도 5V 3A(L298N `+5V` 사용 금지).
+2. Pi 5V ← 드라이버의 5V 출력, GND 공통.
 3. 전원을 넣기 **전에** 선이 알맞은 핀에 꽂혔는지 한 번 더 본다.
 
 ## 7. 핀 4개 직접 시험
