@@ -52,7 +52,7 @@
 
 ## 개선 후보: 추적 알고리즘
 
-자세한 비교는 [tracking-improvements.md](../tracking-improvements.md). 효과 순:
+자세한 비교는 [tracking-improvements.md](Tracking-Improvements.md). 효과 순:
 
 | 순위 | 방법 | 무엇이 좋아지나 | 비용 |
 |---|---|---|---|

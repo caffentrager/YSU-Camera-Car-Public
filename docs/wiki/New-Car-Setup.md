@@ -26,7 +26,7 @@ Wi-Fi가 안 잡히면 **USB 가젯 모드**로 접속한다.
 
 - Wi-Fi 프로필은 av-brain에서 읽기 전용으로 복사한다(비밀번호는 화면·디스크에 남기지 않고 PC를 거치는 ssh 파이프로). 목록은 [차량 목록](Vehicles.md#wi-fi-프로필-av-brain과-car13-공통-2026-11-13).
 - Tailscale: 공식 설치 후 `tailscale up --hostname=carN`. **`--ssh`는 쓰지 않는다**(OpenSSH 키 인증 유지). `tailscaled` 자동 시작 확인.
-- AI 에이전트(Claude 등)에게 맡기려면 [car-setup/network-setup-prompt.md](../car-setup/network-setup-prompt.md)(Wi-Fi 복사 + Tailscale)를 쓴다. 실제로는 카드를 사람이 직접 구웠고 SD 설치 프롬프트(`docs/sd-card-setup-prompt.md`)는 쓰지 않았다.
+- Wi-Fi 프로필 파일은 `/etc/NetworkManager/system-connections/`(root, 600). 복사한 뒤 `mac-address=` 줄은 지우고 `sudo nmcli connection reload`. 설치 전에 `/var/lib/tailscale/tailscaled.state`가 이미 있으면 복제된 카드다.
 - Tailscale 콘솔에서 옛 기기를 지우고(이름 충돌 방지), **Disable key expiry**를 켠다.
 
 ## 4. 패키지와 PWM 오버레이

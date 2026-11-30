@@ -1,6 +1,6 @@
 # car1~3 제어 계획: av-brain 뼈대 + 라인 추적 + AprilTag
 
-작성: 2026-11-13. 진행 상황과 시험 결과는 [cars-test-log.md](cars-test-log.md)에 있다. 코드는 `cars/`에 있다.
+작성: 2026-11-13. 진행 상황과 시험 결과는 [car1~3 진행 기록](Cars-Test-Log.md)에 있다. 코드는 `cars/`에 있다.
 
 ## 1. 목표
 
@@ -19,7 +19,7 @@ car1, car2, car3 각각에서 라인을 따라가고(기본 + 고급 트래킹),
 | `dtoverlay=pwm-2chan,...` | 있음 | **없음** | **없음** | **없음** |
 | `pip` | 없음 | 없음 | 없음 | 없음 |
 | 전원 (`get_throttled`) | - | 0x0 | 0x0 | 0x0 |
-| 모터 배선 | STATUS.md의 표 | **미확인** | **미확인** | **미확인** |
+| 모터 배선 | [av-brain 상세 현황](AV-Brain-Status.md)의 표 | **미확인** | **미확인** | **미확인** |
 
 - av-brain의 OpenCV 4.10은 `cv2.aruco`에 `DICT_APRILTAG_36h11` 등이 들어 있고 `ArucoDetector`도 있다(확인함). 그래서 AprilTag용 새 라이브러리(`pupil-apriltags` 등)는 필요 없다. apt의 `python3-opencv`만 깔면 된다. Pi에 `pip`가 없고 Python 3.13 휠이 불확실하니 이쪽이 안전하다.
 - 세 대의 `config.txt`에는 하드웨어 PWM 오버레이가 없다. 이게 없으면 `HwPwm`이 동작하지 않는다.
@@ -36,7 +36,7 @@ car1, car2, car3 각각에서 라인을 따라가고(기본 + 고급 트래킹),
 - `tracer.py`: `Junction` 클래스, `JX_*`·`RED_*` 상수, `find_red`, `info["cross"]`/`info["junction"]`/빨간 픽셀 제외 처리, `run()`의 `jx` 연동
 - `signs.py`, `test_signs.py`, `sign_params.json`, `~/models/*.onnx`
 - `tracer_web.py`: 데이터 수집 카드(`dataset/`), 표지판 인식 카드, 교차로 카드, 관련 합성 오버레이
-- STATUS.md의 YOLO / 교차로 항목은 car용 문서에는 가져오지 않음
+- av-brain 상세 현황의 YOLO / 교차로 항목은 car용 문서에는 가져오지 않음
 
 ### 새로 넣음: `tags.py` (AprilTag)
 `signs.py`와 같은 모양(`tick()`으로 프레임을 넘기고 `command()`로 결과만 읽는 검출 스레드)으로 만들어, 제어 루프 쪽 변경을 최소로 한다.
@@ -75,7 +75,7 @@ cars/
   deploy.sh          # 3대에 같은 파일을 올리고 md5 확인 후 재시작
 ```
 
-- 복사(fork)를 택한 이유: 제거 범위가 넓고(코드의 약 3분의 1), av-brain의 교차로/표지판 작업(`docs/junction-wip.patch`, STATUS.md TODO)을 계속 쓸 수 있다. 대신 PID/구동/라인 추적의 버그 수정은 양쪽에 따로 해야 한다. 나중에 합치려면 공통부(`drive.py`, `line.py`)를 분리하는 작업이 한 번 필요하다.
+- 복사(fork)를 택한 이유: 제거 범위가 넓고(코드의 약 3분의 1), av-brain의 교차로/표지판 작업(`docs/wiki/junction-wip.patch`, av-brain 상세 현황의 TODO)을 계속 쓸 수 있다. 대신 PID/구동/라인 추적의 버그 수정은 양쪽에 따로 해야 한다. 나중에 합치려면 공통부(`drive.py`, `line.py`)를 분리하는 작업이 한 번 필요하다.
 - 차량마다 달라지는 값은 코드가 아니라 **차량별 `params.json`**(이미 `.gitignore`)로 둔다: 바퀴 반전(`LEFT_INVERT`/`RIGHT_INVERT`), `BALANCE`, `VFLIP`/`HFLIP`, 노출, `MIN_DRIVE`, 태그 임계값. 코드는 세 대가 동일해야 한다.
 
 ## 5. 단계별 계획
@@ -133,7 +133,7 @@ sudo reboot
 | 고정 노출 5000µs/게인 4.0이 어두움 | 태그는 흑백이라 큰 문제는 아니지만 밝기 부족 시 오검출/미검출 → 차량별 `EXPOSURE_US` 조정 |
 | 1.8GB 차량(car1, car3) 메모리 | OpenCV + picamera2만 쓰므로 여유 있음. YOLO를 안 쓰는 것이 이득 |
 | 서비스 부팅 시 바퀴가 도는 사고 | 부팅 후 ARM 꺼짐, heartbeat 끊기면 1초 안에 정지(기존 동작 유지) |
-| 파일 손상, 배선 단락 | 기존 주의사항(STATUS.md 5절) 그대로. 배선 변경은 전원을 다 뺀 상태에서 |
+| 파일 손상, 배선 단락 | 기존 주의사항(av-brain 상세 현황 5절) 그대로. 배선 변경은 전원을 다 뺀 상태에서 |
 | 로그인/Wi-Fi 비밀번호 | 저장소에 적지 않는다(원래 저장소에는 평문 파일이 있었고 공개본에서는 뺐다) |
 
 ## 7. 이 계획에서 정해야 할 것

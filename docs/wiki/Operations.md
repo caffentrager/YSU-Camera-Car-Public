@@ -14,6 +14,13 @@
 - 벤치에는 **인증이 없다.** Tailscale 같은 신뢰된 네트워크에서만 쓴다.
 - `ssh av-brain`처럼 이름만 쓰려면 `~/.ssh/config`에 `Host` 항목(계정, 키)을 만든다. 배포 스크립트(`cars/*.sh`)는 그 설정을 따르고, 없으면 `CAR_USER=<계정> bash cars/deploy.sh car1`처럼 계정을 준다. Tailscale MagicDNS가 켜져 있으면 `av-brain`, `car1` 같은 이름이 그대로 주소가 된다.
 
+```
+# ~/.ssh/config
+Host av-brain car1 car2 car3
+    User <계정>
+    IdentityFile ~/.ssh/<키 파일>
+```
+
 ## 서비스
 
 | 서비스 | 설명 |

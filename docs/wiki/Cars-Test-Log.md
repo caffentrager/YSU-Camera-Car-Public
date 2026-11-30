@@ -1,6 +1,6 @@
 # car1~3 진행 기록 (2026-11-13)
 
-계획은 [cars-apriltag-plan.md](cars-apriltag-plan.md), 코드는 `cars/`. 이 문서는 지금까지 한 일, 시험 결과, 남은 일이다.
+계획은 [car1~3 계획](Cars-Plan.md), 코드는 `cars/`. 이 문서는 지금까지 한 일, 시험 결과, 남은 일이다.
 
 ## 한 일
 

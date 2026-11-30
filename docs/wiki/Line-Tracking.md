@@ -1,6 +1,6 @@
 # 라인 추적
 
-[← 위키 홈](Home.md) · 관련: [튜닝 가이드](Tuning.md), [웹 벤치](Web-Bench.md), [개선 후보](../tracking-improvements.md)
+[← 위키 홈](Home.md) · 관련: [튜닝 가이드](Tuning.md), [웹 벤치](Web-Bench.md), [개선 후보](Tracking-Improvements.md)
 
 `tracer.py`의 핵심. 파이프라인:
 

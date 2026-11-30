@@ -1,6 +1,6 @@
 # AprilTag
 
-[← 위키 홈](Home.md) · 관련: [표지판 인식](Sign-Detection.md), [교차로](Junction.md), [차량 목록](Vehicles.md) · 코드: `cars/tags.py` (car1~3 전용, 기본 꺼짐) · 계획서: [cars-apriltag-plan.md](../cars-apriltag-plan.md)
+[← 위키 홈](Home.md) · 관련: [표지판 인식](Sign-Detection.md), [교차로](Junction.md), [차량 목록](Vehicles.md) · 코드: `cars/tags.py` (car1~3 전용, 기본 꺼짐) · 계획서: [cars-apriltag-plan.md](Cars-Plan.md)
 
 상태: 🧪 PC에서 합성 영상으로 id 인식·정지 명령·**뒷면 태그 거리 측정**까지(`cars/test_tags.py`). ❓ **실제 카메라·인쇄 태그 미검증.** 인쇄용 시트는 `cars/make_tags.py`.
 
